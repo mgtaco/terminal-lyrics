@@ -258,7 +258,7 @@ pub(crate) fn parse_krc(data: &[u8]) -> Result<Lyrics> {
 }
 
 /// `offset,length` in milliseconds, as a start and an end.
-fn span(offset: &str, length: &str) -> Option<(f64, f64)> {
+pub(crate) fn span(offset: &str, length: &str) -> Option<(f64, f64)> {
     let start = milliseconds(offset.parse().ok()?);
     let length = milliseconds(length.parse().ok()?);
     Some((start, start + length))

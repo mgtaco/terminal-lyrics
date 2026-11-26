@@ -46,7 +46,7 @@ fn engine_at(
     handler: impl Fn(Provider, Request) -> FetchFuture + Send + Sync + 'static,
 ) -> Arc<Engine> {
     let handler: Arc<Handler> = Arc::new(handler);
-    let sources: HashMap<Provider, Source> = Provider::DEFAULT_ORDER
+    let sources: HashMap<Provider, Source> = Provider::ALL
         .into_iter()
         .map(|provider| {
             let source = Source {
@@ -517,7 +517,7 @@ async fn the_cached_view_takes_the_best_entry_without_asking() {
     };
     Cache::new(Some(dir.clone())).store(&cache::provider_key(Provider::KuGou, &r), &mut entry);
     let engine = engine_at(dir, |_, _| panic!("the cached view reached the network"));
-    let answer = engine.cached(&r, &Provider::DEFAULT_ORDER).unwrap();
+    let answer = engine.cached(&r, &Provider::ALL).unwrap();
     assert_eq!(source(&answer), Some(Provider::KuGou));
     assert!(answer.cached);
 }

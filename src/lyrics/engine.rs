@@ -107,6 +107,9 @@ impl Fetch for Builtin {
         let provider = self.provider;
         Box::pin(async move {
             match provider {
+                Provider::LrcRed => providers::lrcred::fetch(&http, &req).await,
+                Provider::NetEase => providers::netease::fetch(&http, &req).await,
+                Provider::Deezer => providers::deezer::fetch(&http, &req).await,
                 Provider::BetterLyrics => providers::betterlyrics::fetch(&http, &req).await,
                 Provider::Unison => providers::unison::fetch(&http, &req).await,
                 Provider::LyricsPlus => providers::lyricsplus::fetch(&http, &req).await,
@@ -122,7 +125,7 @@ impl Engine {
     /// The built-in providers over one HTTP client.
     pub fn new(cache: Cache) -> Result<Self> {
         let http = Arc::new(Http::new()?);
-        let sources = Provider::DEFAULT_ORDER
+        let sources = Provider::ALL
             .into_iter()
             .map(|provider| {
                 let source = Source {

@@ -2,9 +2,12 @@
 //! not ask"; the cache, rate limit and race live in [`super::engine`].
 
 pub mod betterlyrics;
+pub mod deezer;
 pub mod kugou;
 pub mod lrclib;
+pub mod lrcred;
 pub mod lyricsplus;
+pub mod netease;
 pub mod unison;
 pub mod youtubemusic;
 

@@ -45,8 +45,8 @@ pub struct Cli {
     pub no_network: bool,
 
     /// Lyrics providers to consult, in priority order, comma-separated.
-    /// Valid names: betterlyrics, unison, lyricsplus, lrclib, youtubemusic,
-    /// kugou.
+    /// Valid names: lrcred, betterlyrics, unison, lyricsplus, netease, deezer,
+    /// lrclib, youtubemusic, kugou.
     #[arg(long, value_name = "LIST", value_delimiter = ',', value_parser = parse_provider)]
     pub providers: Option<Vec<Provider>>,
 

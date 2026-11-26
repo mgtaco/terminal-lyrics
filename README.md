@@ -229,20 +229,24 @@ The player is asked once and the position is counted forward from a clock, re-sy
 
 ### Sources
 
-Before going online it checks your `--lrc-dir` files and, for a local file the player hands over as a `file://` URL, a lyrics file next to it: `song.lyricsfile.yaml`, `song.ttml`, `song.lrc` or `song.LRC`, in that order. Then six providers:
+Before going online it checks your `--lrc-dir` files and, for a local file the player hands over as a `file://` URL, a lyrics file next to it: `song.lyricsfile.yaml`, `song.ttml`, `song.lrc` or `song.LRC`, in that order. Then eight providers:
 
 | source | timing | |
 | --- | :-: | --- |
+| [lrc.red](https://lrc.red) | syllable | an open catalogue of about 30 million tracks, with Apple Music's TTML for a lot of popular music. Files it timed with a model are skipped, since whole passages of them land a second or more off |
 | [BetterLyrics](https://better-lyrics.boidu.dev) | syllable | Apple Music's TTML, matched on title, artist, album and length |
 | [Unison](https://unison.betterlyrics.org) | syllable | BetterLyrics' community-submitted lyrics, TTML or enhanced LRC |
 | [LyricsPlus](https://github.com/ibratabian17/lyricsplus) | syllable | JSON with per-syllable timing and backing vocals marked word by word |
+| NetEase Cloud Music | word | its YRC format, which lands closest to Apple's timing of anything that isn't Apple. Plain LRC when a song has no YRC |
+| Deezer, via [lrcmux](https://lrcmux.dev) | word | Deezer's word-timed lyrics, which come from Musixmatch. The widest word-timed coverage of the lot, usually a hair late |
 | [LRCLIB](https://lrclib.net) | line | millions of tracks, line-level nearly always, now and then a word-timed Lyricsfile |
 | YouTube Music | line | the lyrics YouTube Music shows, found through its own search |
-| KuGou | word | its KRC format, with baked-in translations dropped. Its timings are often off, so it goes last and only wins when nothing else has word timings |
 
 ```toml
-providers = ["betterlyrics", "unison", "lyricsplus", "lrclib", "youtubemusic", "kugou"]
+providers = ["lrcred", "betterlyrics", "unison", "lyricsplus", "netease", "deezer", "lrclib", "youtubemusic"]
 ```
+
+KuGou is still there if you want it (add `kugou` to the list), but it's off by default. Its word timing runs about a quarter of a second late, and since word timing beats line timing, it used to win over a well-timed line from LRCLIB.
 
 Remove a name to turn that provider off; the order is the priority. They are all asked at once, and better timing wins first (word over line over plain), then priority. So a quick line-level answer from LRCLIB will wait while a word-timed provider is still out. Once there is a clear winner it shows up after two seconds, but a slower provider with better timing can still replace it within the twelve-second lookup. Providers that are down get skipped, and lyrics with no timing at all are not shown.
 
@@ -278,7 +282,7 @@ Nothing is ever cut off: lines wrap at word boundaries, and the font steps down 
 
 * Not every song has word timings. An obscure track can still come back line-level from LRCLIB or YouTube Music, and `lyrics status` will tell you which source you got.
 * Most of the sources are community-run, and some are unofficial APIs that can change without warning.
-* If none of the seven has a song, it will not be found, and `r` will not magic it up.
+* If none of the providers has a song, it will not be found, and `r` will not magic it up.
 * Only players the platform exposes are visible: MPRIS on Linux, the media controls on Windows, and just Spotify and Apple Music on macOS.
 * macOS needs Automation permission for your player. If you refuse, it will tell you and point you at the setting.
 
@@ -286,7 +290,7 @@ Nothing is ever cut off: lines wrap at word boundaries, and the font steps down 
 
 The idea and the big block-letter look come from [tacos-terminal-lyrics](https://github.com/tacoproz1/tacos-terminal-lyrics) by tacoproz1. This is a separate program written from scratch in Rust, with no music library to scan.
 
-Lyrics come from BetterLyrics, Unison, [LyricsPlus](https://github.com/ibratabian17/lyricsplus), KuGou, [LRCLIB](https://lrclib.net) and YouTube Music. None of them are affiliated with this project. Third-party licences are in [licenses/](licenses/).
+Lyrics come from [lrc.red](https://lrc.red), BetterLyrics, Unison, [LyricsPlus](https://github.com/ibratabian17/lyricsplus), NetEase Cloud Music, Deezer by way of [lrcmux](https://lrcmux.dev), [LRCLIB](https://lrclib.net), YouTube Music and KuGou. None of them are affiliated with this project. Third-party licences are in [licenses/](licenses/).
 
 The Chinese, Japanese and Korean characters are from [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) by TakWolf (SIL Open Font License 1.1), converted to the program's own format. The Cyrillic letters were drawn by [deepsytxt](https://github.com/deepsytxt).
 

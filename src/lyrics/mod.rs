@@ -121,9 +121,12 @@ pub fn local_lookup(dir: &Path, track: &Track) -> Option<Found> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
 #[serde(try_from = "String")]
 pub enum Provider {
+    LrcRed,
     BetterLyrics,
     Unison,
     LyricsPlus,
+    NetEase,
+    Deezer,
     KuGou,
     LrcLib,
     YouTubeMusic,
@@ -131,22 +134,40 @@ pub enum Provider {
 
 impl Provider {
     /// The documented order, and the default.
-    pub const DEFAULT_ORDER: [Provider; 6] = [
+    pub const DEFAULT_ORDER: [Provider; 8] = [
+        Provider::LrcRed,
         Provider::BetterLyrics,
         Provider::Unison,
         Provider::LyricsPlus,
+        Provider::NetEase,
+        Provider::Deezer,
         Provider::LrcLib,
         Provider::YouTubeMusic,
-        // Last: its timings are often off, so it is only worth having when
-        // nothing else has the song word-timed.
+    ];
+
+    /// Everything that can be named. KuGou is off by default: its word timing
+    /// runs about a quarter of a second late, and word timing outranks a
+    /// well-timed line from LRCLIB.
+    pub const ALL: [Provider; 9] = [
+        Provider::LrcRed,
+        Provider::BetterLyrics,
+        Provider::Unison,
+        Provider::LyricsPlus,
+        Provider::NetEase,
+        Provider::Deezer,
+        Provider::LrcLib,
+        Provider::YouTubeMusic,
         Provider::KuGou,
     ];
 
     pub fn name(self) -> &'static str {
         match self {
+            Provider::LrcRed => "lrcred",
             Provider::BetterLyrics => "betterlyrics",
             Provider::Unison => "unison",
             Provider::LyricsPlus => "lyricsplus",
+            Provider::NetEase => "netease",
+            Provider::Deezer => "deezer",
             Provider::KuGou => "kugou",
             Provider::LrcLib => "lrclib",
             Provider::YouTubeMusic => "youtubemusic",
@@ -161,7 +182,7 @@ impl Provider {
 
     /// For the error message below, and for `--help`.
     pub fn names() -> String {
-        Provider::DEFAULT_ORDER.map(Provider::name).join(", ")
+        Provider::ALL.map(Provider::name).join(", ")
     }
 }
 
@@ -170,16 +191,13 @@ impl std::str::FromStr for Provider {
 
     fn from_str(s: &str) -> std::result::Result<Self, String> {
         let want = s.trim().to_ascii_lowercase();
-        if let Some(p) = Provider::DEFAULT_ORDER
-            .into_iter()
-            .find(|p| p.name() == want)
-        {
+        if let Some(p) = Provider::ALL.into_iter().find(|p| p.name() == want) {
             return Ok(p);
         }
         // Name the valid ones: an ignored typo here would look like the
         // provider was never reached.
         let why = match want.as_str() {
-            "lrcmux" => " (removed in 0.3.0)",
+            "lrcmux" => " (removed in 0.3.0; its Deezer lyrics are `deezer` now)",
             "amll" => " (removed after 0.5.2)",
             _ => "",
         };
