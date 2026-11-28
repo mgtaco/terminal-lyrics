@@ -134,7 +134,7 @@ pub enum Provider {
 
 impl Provider {
     /// The documented order, and the default.
-    pub const DEFAULT_ORDER: [Provider; 8] = [
+    pub const DEFAULT_ORDER: [Provider; 9] = [
         Provider::LrcRed,
         Provider::BetterLyrics,
         Provider::Unison,
@@ -143,20 +143,8 @@ impl Provider {
         Provider::Deezer,
         Provider::LrcLib,
         Provider::YouTubeMusic,
-    ];
-
-    /// Everything that can be named. KuGou is off by default: its word timing
-    /// runs about a quarter of a second late, and word timing outranks a
-    /// well-timed line from LRCLIB.
-    pub const ALL: [Provider; 9] = [
-        Provider::LrcRed,
-        Provider::BetterLyrics,
-        Provider::Unison,
-        Provider::LyricsPlus,
-        Provider::NetEase,
-        Provider::Deezer,
-        Provider::LrcLib,
-        Provider::YouTubeMusic,
+        // Last: its word timing runs about a quarter of a second late, but word
+        // timing outranks line timing, so it still wins when it is the only one.
         Provider::KuGou,
     ];
 
@@ -182,7 +170,7 @@ impl Provider {
 
     /// For the error message below, and for `--help`.
     pub fn names() -> String {
-        Provider::ALL.map(Provider::name).join(", ")
+        Provider::DEFAULT_ORDER.map(Provider::name).join(", ")
     }
 }
 
@@ -191,7 +179,10 @@ impl std::str::FromStr for Provider {
 
     fn from_str(s: &str) -> std::result::Result<Self, String> {
         let want = s.trim().to_ascii_lowercase();
-        if let Some(p) = Provider::ALL.into_iter().find(|p| p.name() == want) {
+        if let Some(p) = Provider::DEFAULT_ORDER
+            .into_iter()
+            .find(|p| p.name() == want)
+        {
             return Ok(p);
         }
         // Name the valid ones: an ignored typo here would look like the

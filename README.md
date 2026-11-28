@@ -232,7 +232,7 @@ The player is asked once and the position is counted forward from a clock, re-sy
 
 ### Sources
 
-Before going online it checks your `--lrc-dir` files and, for a local file the player hands over as a `file://` URL, a lyrics file next to it: `song.lyricsfile.yaml`, `song.ttml`, `song.lrc` or `song.LRC`, in that order. Then eight providers:
+Before going online it checks your `--lrc-dir` files and, for a local file the player hands over as a `file://` URL, a lyrics file next to it: `song.lyricsfile.yaml`, `song.ttml`, `song.lrc` or `song.LRC`, in that order. Then nine providers:
 
 | source | timing | |
 | --- | :-: | --- |
@@ -244,12 +244,12 @@ Before going online it checks your `--lrc-dir` files and, for a local file the p
 | Deezer, via [lrcmux](https://lrcmux.dev) | word | Deezer's word-timed lyrics, which come from Musixmatch. The widest word-timed coverage of the lot, usually a hair late |
 | [LRCLIB](https://lrclib.net) | line | millions of tracks, line-level nearly always, now and then a word-timed Lyricsfile |
 | YouTube Music | line | the lyrics YouTube Music shows, found through its own search |
+| KuGou | word | its KRC format, with baked-in translations dropped. Its timing runs about a quarter of a second late, so it goes last, but word timing beats line timing, so it still wins when nothing else has the song word-timed |
 
 ```toml
-providers = ["lrcred", "betterlyrics", "unison", "lyricsplus", "netease", "deezer", "lrclib", "youtubemusic"]
+providers = ["lrcred", "betterlyrics", "unison", "lyricsplus", "netease", "deezer", "lrclib", "youtubemusic", "kugou"]
 ```
 
-KuGou is still there if you want it (add `kugou` to the list), but it's off by default. Its word timing runs about a quarter of a second late, and since word timing beats line timing, it used to win over a well-timed line from LRCLIB.
 
 Remove a name to turn that provider off; the order is the priority. They are all asked at once, and better timing wins first (word over line over plain), then priority. So a quick line-level answer from LRCLIB will wait while a word-timed provider is still out. Once there is a clear winner it shows up after two seconds, but a slower provider with better timing can still replace it within the twelve-second lookup. Providers that are down get skipped, and lyrics with no timing at all are not shown.
 

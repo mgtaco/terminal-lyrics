@@ -125,7 +125,7 @@ impl Engine {
     /// The built-in providers over one HTTP client.
     pub fn new(cache: Cache) -> Result<Self> {
         let http = Arc::new(Http::new()?);
-        let sources = Provider::ALL
+        let sources = Provider::DEFAULT_ORDER
             .into_iter()
             .map(|provider| {
                 let source = Source {
