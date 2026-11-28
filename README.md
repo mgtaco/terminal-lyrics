@@ -237,7 +237,7 @@ Before going online it checks your `--lrc-dir` files and, for a local file the p
 | source | timing | |
 | --- | :-: | --- |
 | [lrc.red](https://lrc.red) | syllable | an open catalogue of about 30 million tracks, with Apple Music's TTML for a lot of popular music. Files it timed with a model are skipped, since whole passages of them land a second or more off |
-| [BetterLyrics](https://better-lyrics.boidu.dev) | syllable | Apple Music's TTML, matched on title, artist, album and length |
+| [BetterLyrics](https://better-lyrics.boidu.dev) | syllable | Apple Music's TTML, matched on title, artist, album and length, and asked again with Apple's own spelling of them when your player names the artist differently |
 | [Unison](https://unison.betterlyrics.org) | syllable | BetterLyrics' community-submitted lyrics, TTML or enhanced LRC |
 | [LyricsPlus](https://github.com/ibratabian17/lyricsplus) | syllable | JSON with per-syllable timing and backing vocals marked word by word |
 | NetEase Cloud Music | word | its YRC format, which lands closest to Apple's timing of anything that isn't Apple. Plain LRC when a song has no YRC |
