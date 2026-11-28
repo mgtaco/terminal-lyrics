@@ -33,6 +33,7 @@ Useful while working (see `examples/`):
 cargo run --example pump_dump -- 15     # dump the live player event stream
 cargo run --example demo_gif            # re-render the README demo GIFs
 cargo run --example font_sheet          # print every glyph, to check font art
+cargo run --example compare_providers   # what each provider has for the track
 lyrics status                           # what it sees: player, track, source
 ```
 
