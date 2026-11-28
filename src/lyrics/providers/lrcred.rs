@@ -34,13 +34,24 @@ pub(crate) struct Hit {
 }
 
 pub async fn fetch(http: &Http, req: &Request) -> Result<Lyrics> {
-    let query = vec![("q".to_string(), format!("{} {}", req.title, req.artist))];
-    let search: Search = http.get_json(SEARCH_URL, &query, TIMEOUT).await?;
-    let isrc = best(search.hits.as_deref().unwrap_or_default(), req).ok_or(Error::NotFound)?;
+    let isrc = match search(http, req, &format!("{} {}", req.title, req.artist)).await? {
+        Some(isrc) => isrc,
+        // Search wants every word, so an artist the player names differently
+        // ("Ms. Lauryn Hill") finds nothing; the title alone still does.
+        None => search(http, req, &req.title)
+            .await?
+            .ok_or(Error::NotFound)?,
+    };
     let doc = http
         .get(&format!("{SONG_URL}{isrc}.ttml"), &[], TIMEOUT)
         .await?;
     decode(&doc)
+}
+
+async fn search(http: &Http, req: &Request, q: &str) -> Result<Option<String>> {
+    let query = vec![("q".to_string(), q.to_string())];
+    let found: Search = http.get_json(SEARCH_URL, &query, TIMEOUT).await?;
+    Ok(best(found.hits.as_deref().unwrap_or_default(), req).map(str::to_string))
 }
 
 /// The closest-length hit that is this track. Search ranks a live cut or a
@@ -117,6 +128,21 @@ mod tests {
             hit("../../etc/xx", "Paradise", "Coldplay", 279.0),
         ];
         assert_eq!(best(&hits, &req), Some("GBAYE1101143"));
+    }
+
+    #[test]
+    fn a_title_only_search_still_needs_the_artist() {
+        let req = Request {
+            title: "Ex-Factor".into(),
+            artist: "Ms. Lauryn Hill".into(),
+            duration: 326.5,
+            ..Default::default()
+        };
+        let hits = vec![
+            hit("USUM72216248", "Ex Factor", "Someone Else", 326.0),
+            hit("USSM19803104", "Ex-Factor", "Lauryn Hill", 326.533),
+        ];
+        assert_eq!(best(&hits, &req), Some("USSM19803104"));
     }
 
     #[test]
