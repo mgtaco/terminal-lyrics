@@ -55,8 +55,8 @@ Re-render the demo GIFs when a change alters what they show.
 - The README is not hard-wrapped: each paragraph and list item is one line, so
   it can be edited from a phone without re-wrapping.
 - Release archive names come from `.github/workflows/release.yml`;
-  `install.sh` and `packaging/aur-bin/PKGBUILD` download them by name, so
-  change all three together.
+  `install.sh`, `packaging/aur-bin/PKGBUILD` and `src/update.rs` download them
+  by name, so change all four together.
 - After pushing a release tag, `git pull` before the next push: the release
   workflow commits the PKGBUILD bump to `main` once the release is up.
 - When trying `install.sh`, set `LYRICS_INSTALL_DIR` to a scratch directory.

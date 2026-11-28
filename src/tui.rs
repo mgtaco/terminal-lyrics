@@ -10,6 +10,8 @@ use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{
     Event, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
 };
+use ratatui::style::{Modifier, Style};
+use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use tokio::sync::mpsc;
 
@@ -23,6 +25,7 @@ use crate::render::font::{self, Font};
 use crate::render::{HelpRow, Screen, SecondVoice, Theme, bars, title};
 use crate::sync::{Change, SyncEngine};
 use crate::timeline::{Position, Timeline};
+use crate::update;
 
 /// What the lyric area is showing.
 enum LyricState {
@@ -84,6 +87,8 @@ pub struct App {
     console: bool,
     /// Sticky message shown briefly after a keypress, e.g. the new offset.
     notice: Option<(String, Instant)>,
+    /// When the check found a newer release.
+    update: Option<Instant>,
     title: Title,
     /// The key overlay is open.
     help: bool,
@@ -117,6 +122,7 @@ impl App {
             theme,
             console,
             notice: None,
+            update: None,
             title: Title {
                 from: String::new(),
                 to: String::new(),
@@ -225,11 +231,34 @@ impl App {
         self.notice = Some((msg.into(), Instant::now()));
     }
 
+    pub fn update_found(&mut self, now: Instant) {
+        self.update = Some(now);
+    }
+
+    /// The centre of the status row, for a while after a newer release turns
+    /// up.
+    pub fn update_text(&self, now: Instant) -> Line<'static> {
+        match self.update {
+            Some(at) if now.saturating_duration_since(at) < UPDATE_NOTICE => {
+                let command = Style::new()
+                    .fg(self.theme.sung)
+                    .remove_modifier(Modifier::DIM);
+                Line::from(vec![
+                    Span::raw("update available - run "),
+                    Span::styled("lyrics update", command),
+                ])
+            }
+            _ => Line::default(),
+        }
+    }
+
     fn notice_text(&self) -> Option<&str> {
         let (msg, at) = self.notice.as_ref()?;
         (at.elapsed() < Duration::from_millis(1500)).then_some(msg.as_str())
     }
 }
+
+const UPDATE_NOTICE: Duration = Duration::from_secs(25);
 
 /// How often to look for a player again once the one being followed closes.
 const RECONNECT_INTERVAL: Duration = Duration::from_secs(2);
@@ -266,6 +295,16 @@ async fn run_inner(
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
     let (fetch_tx, mut fetch_rx) = mpsc::unbounded_channel::<FetchResult>();
+
+    update::tidy();
+    let (update_tx, mut update_rx) = mpsc::unbounded_channel::<()>();
+    if app.cfg.network && app.cfg.update_check {
+        tokio::spawn(async move {
+            if update::newer().await.is_some() {
+                let _ = update_tx.send(());
+            }
+        });
+    }
 
     let mut sigterm = signal_stream();
 
@@ -322,6 +361,10 @@ async fn run_inner(
 
             Some(result) = fetch_rx.recv() => {
                 apply_fetch(&mut app, result);
+            }
+
+            Some(()) = update_rx.recv() => {
+                app.update_found(Instant::now());
             }
 
             Some(Ok(event)) = keys.next() => {
@@ -589,8 +632,13 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
             true => app.title_text(now),
             false => String::new(),
         };
-        let status = title::status_row(&status_left(app), &right, usize::from(area.width));
-        if !status.is_empty() && area.height > 0 {
+        let status = title::status_row(
+            &status_left(app),
+            app.update_text(now),
+            &right,
+            usize::from(area.width),
+        );
+        if status.width() > 0 && area.height > 0 {
             let strip = ratatui::layout::Rect {
                 x: area.x,
                 y: area.y + area.height - 1,

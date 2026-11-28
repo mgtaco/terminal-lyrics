@@ -12,7 +12,7 @@ use terminal_lyrics::lyrics::{self, Engine, Outcome};
 use terminal_lyrics::offsets::Offsets;
 use terminal_lyrics::player::{Link, Session, Track};
 use terminal_lyrics::prefs::Prefs;
-use terminal_lyrics::tui;
+use terminal_lyrics::{tui, update};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -52,6 +52,7 @@ async fn main() -> Result<()> {
             json,
         }) => cmd_fetch(&cfg, &artist, &title, album.as_deref(), duration, json).await,
         Some(Command::Status) => cmd_status(&cfg).await,
+        Some(Command::Update { version }) => update::run(&cfg, version).await,
         None => cmd_run(cfg, Prefs::new(config_path)).await,
     }
 }

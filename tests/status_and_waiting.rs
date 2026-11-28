@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use ratatui::style::{Color, Style};
+use ratatui::text::{Line, Span};
 use terminal_lyrics::render::font;
 use terminal_lyrics::render::title::{PER_CHAR, status_row, typewriter};
 use terminal_lyrics::render::{HelpRow, Screen, Theme, help, render};
@@ -56,25 +58,79 @@ fn the_old_name_never_moves() {
     assert_eq!(typewriter("", "", chars(0)), "");
 }
 
+fn row(left: &str, middle: &str, right: &str, width: usize) -> String {
+    status_row(left, Line::raw(middle.to_string()), right, width).to_string()
+}
+
 #[test]
 fn the_status_row_puts_the_name_on_the_right() {
-    let row = status_row("lrclib", "Song", 20);
-    assert_eq!(row, " lrclib        Song ");
-    assert_eq!(row.width(), 20);
-    assert_eq!(status_row("", "Song", 10), "     Song ");
-    assert_eq!(status_row("lrclib", "", 20), " lrclib");
-    assert_eq!(status_row("", "", 20), "");
+    let r = row("lrclib", "", "Song", 20);
+    assert_eq!(r, " lrclib        Song ");
+    assert_eq!(r.width(), 20);
+    assert_eq!(row("", "", "Song", 10), "     Song ");
+    assert_eq!(row("lrclib", "", "", 20), " lrclib");
+    assert_eq!(row("", "", "", 20), "");
 }
 
 #[test]
 fn the_name_gives_way_when_the_row_is_too_narrow() {
-    let row = status_row("lrclib", OLD, 20);
-    assert_eq!(row, " lrclib  Daft Punk… ");
-    assert_eq!(row.width(), 20);
-    assert_eq!(status_row("lrclib", "Song", 9), " lrclib");
-    let wide = status_row("", "宇多田ヒカル", 9);
+    let r = row("lrclib", "", OLD, 20);
+    assert_eq!(r, " lrclib  Daft Punk… ");
+    assert_eq!(r.width(), 20);
+    assert_eq!(row("lrclib", "", "Song", 9), " lrclib");
+    let wide = row("", "", "宇多田ヒカル", 9);
     assert!(wide.width() <= 9, "{wide}");
     assert!(wide.ends_with("… "), "{wide}");
+}
+
+#[test]
+fn the_middle_sits_in_the_middle_of_the_free_space() {
+    assert_eq!(
+        row("lrclib", "new", "Song", 30),
+        " lrclib       new        Song "
+    );
+    let r = row("lrclib", "new", "A much longer song title", 50);
+    assert_eq!(r.find("new"), Some(14), "not the window's centre, 23");
+    assert_eq!(r.width(), 50);
+    assert_eq!(row("", "hi", "", 10), "    hi");
+}
+
+#[test]
+fn the_middle_is_kept_clear_of_the_left() {
+    assert_eq!(row("lrclib", "new", "Song", 20), " lrclib  new   Song ");
+    assert_eq!(row("lrclib", "new", "", 13), " lrclib  new");
+}
+
+#[test]
+fn the_name_gives_way_to_the_middle() {
+    let r = row("lrclib", "0.7.0 is out", OLD, 30);
+    assert!(r.contains("0.7.0 is out"), "{r}");
+    assert!(r.ends_with("… "), "{r}");
+    assert_eq!(r.width(), 30);
+}
+
+#[test]
+fn a_middle_that_does_not_fit_is_left_out_whole() {
+    assert_eq!(
+        row("lrclib", "update available", "Song", 16),
+        " lrclib    Song "
+    );
+}
+
+#[test]
+fn the_middle_keeps_its_colours() {
+    let bright = Style::new().fg(Color::Cyan);
+    let middle = Line::from(vec![
+        Span::raw("run "),
+        Span::styled("lyrics update", bright),
+    ]);
+    let line = status_row("lrclib", middle, "Song", 40);
+    let command = line
+        .spans
+        .iter()
+        .find(|s| s.content == "lyrics update")
+        .expect("the command is its own span");
+    assert_eq!(command.style, bright);
 }
 
 #[test]

@@ -16,3 +16,4 @@ pub mod render;
 pub mod sync;
 pub mod timeline;
 pub mod tui;
+pub mod update;

@@ -108,6 +108,11 @@ show_source = true
 # Set false to leave the corner empty. The `t` key toggles it.
 show_title = true
 
+# Look for a new version when it starts, and mention it in the status bar for
+# a bit if there is one. `lyrics update` installs it. Nothing is
+# checked when `network` is false.
+update_check = true
+
 # Redraw interval in milliseconds (10–1000). Only the sweep moves between
 # player events, and unchanged cells are not redrawn at all. cava's bars
 # redraw on their own, 60 times a second.

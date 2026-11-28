@@ -39,12 +39,14 @@ cargo install terminal-lyrics
 
 Then run `lyrics` and play something. On macOS the first run will ask to let your terminal control Spotify or Music, which is how it reads what is playing; allow it once and it will stop asking. If you refused, the switch is under System Settings → Privacy & Security → Automation.
 
+To update, run `lyrics update`. When a new version is out, `lyrics` mentions it in the status bar for a bit after it starts. If you installed with cargo or a package manager, `lyrics update` tells you to update it there instead. `lyrics update 0.6.0` gets you a particular release, and `update_check = false` in the config turns the startup check off.
+
 <details>
 <summary><b>About the install script, and other ways to install</b></summary>
 <br>
 <table><tr><td>
 
-[`install.sh`](install.sh) grabs the archive for your machine from the latest release, checks its SHA-256 and puts `lyrics` in `~/.local/bin`. It will tell you if that is not on your `PATH` yet. Run it again to update, and delete `~/.local/bin/lyrics` to uninstall. Set `LYRICS_VERSION=0.3.0` for a particular release or `LYRICS_INSTALL_DIR` for another directory, on the `sh` side of the pipe. To read it first:
+[`install.sh`](install.sh) grabs the archive for your machine from the latest release, checks its SHA-256 and puts `lyrics` in `~/.local/bin`. It will tell you if that is not on your `PATH` yet. `lyrics update` (or running the script again) updates it, and delete `~/.local/bin/lyrics` to uninstall. Set `LYRICS_VERSION=0.3.0` for a particular release or `LYRICS_INSTALL_DIR` for another directory, on the `sh` side of the pipe. To read it first:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/mgtaco/terminal-lyrics/main/install.sh
@@ -163,6 +165,7 @@ lyrics status                 # player, track, position, and which source matche
 lyrics fetch --artist "Radiohead" --title "Creep" --duration 238
 lyrics fetch --artist "Daft Punk" --title "Get Lucky" --json   # the full answer, as JSON
 lyrics paths                  # where the config, cache and saved offsets live
+lyrics update                 # swap in the latest release
 ```
 
 If something is not working, start with `lyrics status`. It shows every player and what it is doing, the track it picked, the length the player reported, whether the lyrics have word timings and where they came from.

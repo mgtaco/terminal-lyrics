@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use ratatui::text::Line;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 /// How long the typing takes over each column.
@@ -75,23 +76,44 @@ fn pad(cells: Vec<Cell>, width: usize) -> Vec<Cell> {
     out
 }
 
-/// `left` from the left edge and `right` against the right one, a column in
-/// from each. When both do not fit, `right` gives way: `left` is the source or
-/// the message after a keypress.
-pub fn status_row(left: &str, right: &str, width: usize) -> String {
+/// `left` from the left edge, `right` against the right one, a column in from
+/// each, and `middle` centred in the space between. `right` gives way to make
+/// room for `middle`, and `middle`, which is no use cut short, gives way to
+/// `left`: that is the source or the message after a keypress.
+pub fn status_row(left: &str, middle: Line<'static>, right: &str, width: usize) -> Line<'static> {
     let left = match left.is_empty() {
         true => String::new(),
         false => format!(" {left}"),
     };
-    let used = left.width();
-    // Two columns between the two, one after `right`.
+    let lw = left.width();
+    // Two columns between pieces, one at either edge.
+    let from = if lw == 0 { 1 } else { lw + 2 };
+    let mw = middle.width();
+    let middle = (mw > 0 && from + mw < width).then_some(middle);
+    let used = match middle {
+        Some(_) => from + mw,
+        None => lw,
+    };
     let room = width.saturating_sub(used + 3);
-    if right.is_empty() || room == 0 {
-        return left;
+    let right = match right.is_empty() || room == 0 {
+        true => String::new(),
+        false => format!("{} ", truncate(right, room)),
+    };
+    let rw = right.width();
+
+    let mut row = Line::raw(left);
+    let mut x = lw;
+    if let Some(middle) = middle {
+        let start = (lw + (width - lw - rw - mw) / 2).max(from);
+        row.push_span(" ".repeat(start - x));
+        row.extend(middle.spans);
+        x = start + mw;
     }
-    let right = truncate(right, room);
-    let pad = width - used - right.width() - 1;
-    format!("{left}{}{right} ", " ".repeat(pad))
+    if !right.is_empty() {
+        row.push_span(" ".repeat(width - rw - x));
+        row.push_span(right);
+    }
+    row
 }
 
 fn truncate(s: &str, room: usize) -> String {

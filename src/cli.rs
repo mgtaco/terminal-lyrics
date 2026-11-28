@@ -8,6 +8,7 @@ use clap::{Parser, Subcommand};
 use crate::config::{ColorSource, Sweep};
 use crate::lyrics::Provider;
 use crate::render::Case;
+use crate::update::Version;
 
 #[derive(Parser, Debug, Default)]
 #[command(
@@ -144,6 +145,11 @@ pub enum Command {
     },
     /// Print the paths this build reads and writes.
     Paths,
+    /// Replace this binary with the latest release, or with VERSION.
+    Update {
+        #[arg(value_name = "VERSION")]
+        version: Option<Version>,
+    },
 }
 
 /// Shared with the config file, so a typo gets the same message in both.
