@@ -173,7 +173,7 @@ If something is not working, start with `lyrics status`. It shows every player a
 
 ## Configuration
 
-Settings live in `~/.config/terminal-lyrics/config.toml` (`~/Library/Application Support/terminal-lyrics/config.toml` on macOS), and `lyrics paths` will print the one in use. [`config.example.toml`](config.example.toml) lists every key. Flags beat the file, and the file beats the defaults. The `f`, `c`, `w`, `h`, `v`, `s` and `t` keys only touch their own line, so your comments and layout stay put.
+Settings live in `~/.config/terminal-lyrics/config.toml` (`~/Library/Application Support/terminal-lyrics/config.toml` on macOS), and `lyrics paths` will print the one in use. [`config.example.toml`](config.example.toml) lists every key. Flags beat the file, and the file beats the defaults. The `f`, `c`, `w`, `h`, `v`, `s` and `t` keys only touch their own line, so your comments and layout stay put. `?` also keeps count in `help_opened`, and once you've opened the key list twice the "? for keys" hint stops showing up (set it to `0` to get it back).
 
 <details>
 <summary><b>Colours</b></summary>

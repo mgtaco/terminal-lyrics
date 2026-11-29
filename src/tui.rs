@@ -227,6 +227,25 @@ impl App {
         }
     }
 
+    pub fn toggle_help(&mut self) {
+        self.help = !self.help;
+        if self.help && self.cfg.help_opened < KEY_HINT_USES {
+            self.cfg.help_opened += 1;
+            // Unsaved, the hint just shows again next run: not worth a notice.
+            let _ = self
+                .prefs
+                .set("help_opened", i64::from(self.cfg.help_opened));
+        }
+    }
+
+    /// "? for keys" in the corner, until the keys have been looked up twice.
+    pub fn key_hint(&self, now: Instant) -> bool {
+        let early = now.duration_since(self.started) < Duration::from_secs(5);
+        (early || self.engine.track().is_none())
+            && !self.help
+            && self.cfg.help_opened < KEY_HINT_USES
+    }
+
     fn note(&mut self, msg: impl Into<String>) {
         self.notice = Some((msg.into(), Instant::now()));
     }
@@ -262,6 +281,8 @@ const UPDATE_NOTICE: Duration = Duration::from_secs(25);
 
 /// How often to look for a player again once the one being followed closes.
 const RECONNECT_INTERVAL: Duration = Duration::from_secs(2);
+
+const KEY_HINT_USES: u32 = 2;
 
 /// A player that closes is not a reason to stop: the next one to start is
 /// picked up.
@@ -657,8 +678,7 @@ fn status_left(app: &App) -> String {
     if let Some(notice) = app.notice_text() {
         return notice.to_string();
     }
-    let early = app.started.elapsed() < Duration::from_secs(5);
-    if (early || app.engine.track().is_none()) && !app.help {
+    if app.key_hint(Instant::now()) {
         return "? for keys".to_string();
     }
     match &app.state {
@@ -802,7 +822,7 @@ async fn handle_key(
     match key.code {
         KeyCode::Esc if app.help => app.help = false,
         KeyCode::Char('q') | KeyCode::Esc => app.should_quit = true,
-        KeyCode::Char('?') => app.help = !app.help,
+        KeyCode::Char('?') => app.toggle_help(),
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
             app.should_quit = true;
         }

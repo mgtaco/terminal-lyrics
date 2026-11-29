@@ -113,6 +113,10 @@ show_title = true
 # checked when `network` is false.
 update_check = true
 
+# How many times `?` has opened the key list. The "? for keys" hint in the
+# corner stops showing once this reaches 2; set it back to 0 to see it again.
+help_opened = 0
+
 # Redraw interval in milliseconds (10–1000). Only the sweep moves between
 # player events, and unchanged cells are not redrawn at all. cava's bars
 # redraw on their own, 60 times a second.

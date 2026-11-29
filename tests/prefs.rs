@@ -129,3 +129,44 @@ fn every_saved_value_loads_back() {
         assert!(terminal_lyrics::render::font::by_name(font).is_some());
     }
 }
+
+#[test]
+fn the_key_hint_stops_for_good_after_two_looks() {
+    use std::time::Instant;
+    use terminal_lyrics::config::Config;
+    use terminal_lyrics::offsets::Offsets;
+    use terminal_lyrics::tui::App;
+
+    let path = scratch("key-hint");
+    let run = |cfg: Config| {
+        let now = Instant::now();
+        let app = App::new(cfg, Offsets::new(None), Prefs::new(Some(path.clone())), now);
+        (app, now)
+    };
+
+    let (mut app, now) = run(Config::default());
+    assert!(app.key_hint(now));
+    app.toggle_help();
+    app.toggle_help();
+    assert!(app.key_hint(now), "one look is not enough");
+
+    let (mut app, now) = run(Config {
+        help_opened: ConfigFile::parse(&read(&path))
+            .unwrap()
+            .help_opened
+            .unwrap(),
+        ..Config::default()
+    });
+    assert!(app.key_hint(now), "the count carries over");
+    app.toggle_help();
+    app.toggle_help();
+    assert!(!app.key_hint(now));
+
+    let saved = ConfigFile::parse(&read(&path)).unwrap().help_opened;
+    assert_eq!(saved, Some(2));
+    let (app, now) = run(Config {
+        help_opened: 2,
+        ..Config::default()
+    });
+    assert!(!app.key_hint(now), "gone on the next run too");
+}
