@@ -18,7 +18,7 @@ async fn main() -> anyhow::Result<()> {
     // Each provider has its own cache entry, so asking them one at a time
     // leaves the app's pick for the track as it was.
     let engine = Arc::new(Engine::new(Cache::new(config::cache_dir()))?);
-    let lookups: Vec<_> = Provider::ALL
+    let lookups: Vec<_> = Provider::DEFAULT_ORDER
         .into_iter()
         .map(|p| {
             let (engine, track) = (engine.clone(), track.clone());
