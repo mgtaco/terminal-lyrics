@@ -521,3 +521,42 @@ async fn the_cached_view_takes_the_best_entry_without_asking() {
     assert_eq!(source(&answer), Some(Provider::KuGou));
     assert!(answer.cached);
 }
+
+#[tokio::test]
+async fn lyrics_that_run_past_the_track_are_another_song() {
+    let r = Request {
+        duration: 106.0,
+        ..req()
+    };
+    let mut longer = word_synced("longer song");
+    longer.synced[0].start = 210.0;
+
+    let engine = engine(move |provider, _| match provider {
+        Provider::LyricsPlus => ready(longer.clone()),
+        _ => ready(line_synced("this song")),
+    });
+    let answer = engine
+        .lookup(&r, &[Provider::LyricsPlus, Provider::LrcLib])
+        .await
+        .unwrap();
+    assert_eq!(source(&answer), Some(Provider::LrcLib));
+
+    let dir = scratch();
+    let mut entry = Entry {
+        source: "lyricsplus".into(),
+        lyrics: Lyrics {
+            synced: vec![Line {
+                start: 210.0,
+                text: "cached longer song".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    Cache::new(Some(dir.clone())).store(&cache::provider_key(Provider::LyricsPlus, &r), &mut entry);
+    let engine = engine_at(dir, |_, _| ready(word_synced("refetched")));
+    assert!(engine.cached(&r, &[Provider::LyricsPlus]).is_none());
+    let answer = engine.lookup(&r, &[Provider::LyricsPlus]).await.unwrap();
+    assert_eq!(answer.lyrics.synced[0].text, "refetched");
+}

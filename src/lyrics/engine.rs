@@ -239,6 +239,9 @@ impl Engine {
             let Some(entry) = self.cache.load(&provider_key(provider, req)) else {
                 continue;
             };
+            if !entry.lyrics.fits(req) {
+                continue;
+            }
             let answer = from_cache(entry, provider);
             if answer.found && best.as_ref().is_none_or(|b| answer.tier() > b.tier()) {
                 best = Some(answer);
@@ -344,7 +347,7 @@ impl Engine {
         req: &Request,
     ) -> Result<Answer> {
         let key = provider_key(provider, req);
-        if let Some(mut entry) = self.cache.load(&key) {
+        if let Some(mut entry) = self.cache.load(&key).filter(|e| e.lyrics.fits(req)) {
             if self.upgrade && !req.cache_only && entry.awaits_word_sync() {
                 self.upgrade_entry(&key, provider, source, req, &mut entry)
                     .await;
@@ -364,7 +367,7 @@ impl Engine {
                 self.store_miss(&key);
                 Ok(Answer::none())
             }
-            Ok(lyrics) if lyrics.is_empty() => {
+            Ok(lyrics) if lyrics.is_empty() || !lyrics.fits(req) => {
                 self.store_miss(&key);
                 Ok(Answer::none())
             }
@@ -408,7 +411,7 @@ impl Engine {
         }
         match source.fetch.fetch(req.clone()).await {
             Err(e) if !e.is_not_found() => return,
-            Ok(found) if found.word_synced() => entry.lyrics = found,
+            Ok(found) if found.word_synced() && found.fits(req) => entry.lyrics = found,
             _ => {}
         }
         self.cache.store(key, entry);

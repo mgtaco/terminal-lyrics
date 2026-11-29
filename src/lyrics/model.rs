@@ -143,6 +143,17 @@ impl Lyrics {
         !self.instrumental && self.synced.is_empty() && self.plain.trim().is_empty()
     }
 
+    /// False when a line starts after the track has ended: a search by name
+    /// can hand back a longer song with the same title.
+    pub fn fits(&self, req: &Request) -> bool {
+        let end = req.seconds();
+        end == 0
+            || self
+                .synced
+                .last()
+                .is_none_or(|l| l.start <= (end + DURATION_SLACK) as f64)
+    }
+
     pub fn word_synced(&self) -> bool {
         self.synced.iter().any(|l| !l.words.is_empty())
     }
