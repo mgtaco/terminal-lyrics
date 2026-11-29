@@ -214,11 +214,16 @@ impl std::fmt::Display for Provider {
 }
 
 /// Title trimmed, artists joined, a length only over a second, and the file URL
-/// only when it applies.
+/// only when it applies. A track with no album is taken for a video, which
+/// browsers report with its upload title and the channel as artist.
 pub fn request_for(track: &Track, network: bool) -> Request {
+    let (title, artist) = match track.album {
+        Some(_) => (track.title.trim().to_string(), track.artist.clone()),
+        None => song_in_video(&track.title, &track.artist),
+    };
     Request {
-        title: track.title.trim().to_string(),
-        artist: track.artist.clone(),
+        title,
+        artist,
         album: track.album.clone().unwrap_or_default(),
         duration: track.length.filter(|l| *l > 1.0).unwrap_or(0.0),
         file_url: track
@@ -228,6 +233,64 @@ pub fn request_for(track: &Track, network: bool) -> Request {
             .unwrap_or_default(),
         cache_only: !network,
     }
+}
+
+/// Title and artist out of a video's `Artist - Song (Official Video)` and its
+/// channel.
+fn song_in_video(title: &str, channel: &str) -> (String, String) {
+    let title = drop_video_notes(title);
+    // Auto-generated channels carry the catalogue's own title, where a dash is
+    // part of the name: `Song - Remastered 2009`.
+    if let Some(artist) = channel.strip_suffix(" - Topic") {
+        return (title, artist.to_string());
+    }
+    let channel = channel.strip_suffix("VEVO").unwrap_or(channel).trim();
+    let (artist, song) = [" - ", " – ", " — "]
+        .iter()
+        .filter_map(|dash| title.find(dash).map(|at| (at, dash.len())))
+        .min()
+        .map(|(at, len)| (title[..at].trim(), title[at + len..].trim()))
+        .filter(|(artist, song)| !artist.is_empty() && !song.is_empty())
+        .unwrap_or((channel, title.as_str()));
+    (
+        drop_featured(song).to_string(),
+        drop_featured(artist).to_string(),
+    )
+}
+
+/// Bracketed notes that only say what kind of upload it is, like
+/// `[Official Audio]`. `(Live)` or `(Remix)` is another recording, so stays.
+fn drop_video_notes(title: &str) -> String {
+    const WORDS: &str = "official oficial officiel music video videoclip clip audio lyric \
+        lyrics letra visualizer visualiser hd hq 4k remaster remastered mv m v";
+    let past = |s: &str, at: usize| at + s[at..].chars().next().map_or(0, char::len_utf8);
+    let mut out = String::new();
+    let mut rest = title;
+    while let Some(open) = rest.find(['(', '[', '（', '【']) {
+        let inside = past(rest, open);
+        let Some(len) = rest[inside..].find([')', ']', '）', '】']) else {
+            break;
+        };
+        let close = past(rest, inside + len);
+        let words = model::searchable(&rest[inside..inside + len]);
+        out.push_str(&rest[..open]);
+        if words.is_empty() || !words.split(' ').all(|w| WORDS.split(' ').any(|n| n == w)) {
+            out.push_str(&rest[open..close]);
+        }
+        rest = &rest[close..];
+    }
+    out.push_str(rest);
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A featured artist outside brackets, which catalogues never write that way.
+fn drop_featured(name: &str) -> &str {
+    let lower = name.to_ascii_lowercase();
+    [" ft. ", " feat. ", " featuring "]
+        .iter()
+        .filter_map(|word| lower.find(word))
+        .min()
+        .map_or(name, |at| name[..at].trim_end())
 }
 
 /// What the lookup for this track is keyed on. Two tracks with the same key
@@ -295,4 +358,86 @@ pub async fn lookup_with(
 pub fn cached(engine: &Engine, order: &[Provider], track: &Track) -> Option<Outcome> {
     let req = request_for(track, false);
     engine.cached(&req, order).map(outcome_from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn video(title: &str, channel: &str) -> (String, String) {
+        song_in_video(title, channel)
+    }
+
+    fn pair(title: &str, artist: &str) -> (String, String) {
+        (title.to_string(), artist.to_string())
+    }
+
+    #[test]
+    fn a_video_title_names_the_song_and_artist() {
+        assert_eq!(
+            video(
+                "Daft Punk - Get Lucky (Official Audio) ft. Pharrell Williams",
+                "DaftPunkVEVO"
+            ),
+            pair("Get Lucky", "Daft Punk")
+        );
+        assert_eq!(
+            video(
+                "Seven Lions – Strangers (feat. Tove Lo) [Official Lyric Video]",
+                "MrSuicideSheep"
+            ),
+            pair("Strangers (feat. Tove Lo)", "Seven Lions")
+        );
+        assert_eq!(
+            video("Get Lucky 【MV】 [4K Remaster]", "Daft Punk"),
+            pair("Get Lucky", "Daft Punk")
+        );
+        assert_eq!(
+            video("Daft Punk - Get Lucky", ""),
+            pair("Get Lucky", "Daft Punk")
+        );
+    }
+
+    #[test]
+    fn notes_about_the_recording_stay() {
+        assert_eq!(
+            video("Get Lucky (Live) (Radio Edit)", "Daft Punk"),
+            pair("Get Lucky (Live) (Radio Edit)", "Daft Punk")
+        );
+    }
+
+    #[test]
+    fn an_auto_generated_channel_keeps_the_dash() {
+        assert_eq!(
+            video(
+                "Here Comes The Sun - Remastered 2009",
+                "The Beatles - Topic"
+            ),
+            pair("Here Comes The Sun - Remastered 2009", "The Beatles")
+        );
+    }
+
+    #[test]
+    fn a_track_with_an_album_is_asked_for_as_is() {
+        let track = Track {
+            title: "Someone - Song (Official Video)".into(),
+            artist: "SomeoneVEVO".into(),
+            album: Some("Album".into()),
+            ..Default::default()
+        };
+        let req = request_for(&track, true);
+        assert_eq!(
+            pair(&req.title, &req.artist),
+            pair(&track.title, "SomeoneVEVO")
+        );
+
+        let req = request_for(
+            &Track {
+                album: None,
+                ..track
+            },
+            true,
+        );
+        assert_eq!(pair(&req.title, &req.artist), pair("Song", "Someone"));
+    }
 }

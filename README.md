@@ -259,6 +259,10 @@ Each provider caches per track, on artist, title, album and length. Hits are kep
 
 It tries an exact match on artist, title, album and length first. If that comes back plain or empty, it searches by title and takes the best record with the same artist within eight seconds of the track's length: word timing over line timing over plain, then the closest length.
 
+### Videos
+
+A track with no album is taken for a video, like YouTube in a browser, which hands over the upload's title and the channel name instead of a song and an artist. So `Daft Punk - Get Lucky (Official Audio) ft. Pharrell Williams` from `DaftPunkVEVO` gets looked up as Get Lucky by Daft Punk: tags like `(Official Video)`, `[Lyrics]` or `【MV】` come off, `Artist - Song` gets split, and a loose `ft.` goes. `(Live)` or `(Remix)` stay, since that's a different recording. A music video with a long intro still won't match, because its length is too far off the song's for the timings to line up.
+
 ### Word timing
 
 Lyrics with per-word timestamps are shown one word at a time, and line-level lyrics are shown whole. That is decided per line, so a file with word tags on only some lines still works. A long word timed in pieces builds up in place instead of flashing one syllable at a time.
