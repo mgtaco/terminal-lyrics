@@ -299,6 +299,10 @@ The Chinese, Japanese and Korean characters are from [Fusion Pixel Font](https:/
 
 The platform marks in `docs/icons/` are based on [Simple Icons](https://simpleicons.org) (CC0).
 
+## Contributing
+
+Bug reports and PRs are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 MIT
