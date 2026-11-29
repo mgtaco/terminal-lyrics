@@ -2,13 +2,12 @@
 
 # <img src="docs/logo.svg" width="40" align="top" alt=""> terminal-lyrics
 
-**Giant block lyrics in your terminal, synced to whatever is playing.**
+**Perfectly synced giant block lyrics in your terminal**
 
 [![crates.io downloads](https://img.shields.io/crates/d/terminal-lyrics?style=flat-square&label=crates.io%20downloads&color=B7410E&logo=rust&logoColor=white)](https://crates.io/crates/terminal-lyrics)
 [![GitHub release downloads](https://img.shields.io/github/downloads/mgtaco/terminal-lyrics/total?style=flat-square&label=release%20downloads&color=2EA44F&logo=github&logoColor=white)](https://github.com/mgtaco/terminal-lyrics/releases)
-[![platform: Linux | macOS | Windows](docs/badges/platform.svg)](#platforms)
-[![Seven lyrics sources](https://img.shields.io/badge/lyrics-7_synced_sources-0EA5E9?style=flat-square)](#how-it-works)
-[![MIT licence](https://img.shields.io/github/license/mgtaco/terminal-lyrics?style=flat-square&color=8A2BE2)](LICENSE)
+[![platform: Linux | macOS | Windows](docs/icons/platform.svg)](#platforms)
+[![Nine lyrics sources](https://img.shields.io/badge/lyrics-9_synced_sources-0EA5E9?style=flat-square)](#how-it-works)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.gif">
@@ -19,7 +18,7 @@
 
 </div>
 
-Run `lyrics`, play something, and the lyrics appear one word at a time. It follows your music player and pulls synced lyrics from seven sources.
+A customisable terminal app that renders big blocky lyrics, synced word-by-word to your music.
 
 ## Install
 
@@ -37,16 +36,18 @@ cargo install terminal-lyrics
 
 **Windows**: download `lyrics-*-x86_64-pc-windows-msvc.tar.gz` from the [latest release](https://github.com/mgtaco/terminal-lyrics/releases/latest), unpack it with `tar -xzf` (built into Windows 10 and later) and put `lyrics.exe` somewhere on your `PATH`.
 
-Then run `lyrics` and play something. On macOS the first run will ask to let your terminal control Spotify or Music, which is how it reads what is playing; allow it once and it will stop asking. If you refused, the switch is under System Settings → Privacy & Security → Automation.
+Run `lyrics` and play something.  
+On macOS the first run will ask to let your terminal control Spotify or Music, which is how it reads what is playing; allow it once and it will stop asking. If you refused, the switch is under System Settings → Privacy & Security → Automation.
 
-To update, run `lyrics update`. When a new version is out, `lyrics` mentions it in the status bar for a bit after it starts. If you installed with cargo or a package manager, `lyrics update` tells you to update it there instead. `lyrics update 0.6.0` gets you a particular release, and `update_check = false` in the config turns the startup check off.
+To update, run `lyrics update`.  
+`lyrics update x.x.x` gets you a particular release.
 
 <details>
 <summary><b>About the install script, and other ways to install</b></summary>
 <br>
 <table><tr><td>
 
-[`install.sh`](install.sh) grabs the archive for your machine from the latest release, checks its SHA-256 and puts `lyrics` in `~/.local/bin`. It will tell you if that is not on your `PATH` yet. `lyrics update` (or running the script again) updates it, and delete `~/.local/bin/lyrics` to uninstall. Set `LYRICS_VERSION=0.3.0` for a particular release or `LYRICS_INSTALL_DIR` for another directory, on the `sh` side of the pipe. To read it first:
+[`install.sh`](install.sh) grabs the archive for your machine from the latest release, checks its SHA-256 and puts `lyrics` in `~/.local/bin`. It will tell you if that is not on your `PATH` yet. `lyrics update` (or running the script again) updates it, and delete `~/.local/bin/lyrics` to uninstall. Set `LYRICS_VERSION=x.x.x` for a particular release or `LYRICS_INSTALL_DIR` for another directory, on the `sh` side of the pipe. To read it first:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/mgtaco/terminal-lyrics/main/install.sh
@@ -249,7 +250,6 @@ Before going online it checks your `--lrc-dir` files and, for a local file the p
 ```toml
 providers = ["lrcred", "betterlyrics", "unison", "lyricsplus", "netease", "deezer", "lrclib", "youtubemusic", "kugou"]
 ```
-
 
 Remove a name to turn that provider off; the order is the priority. They are all asked at once, and better timing wins first (word over line over plain), then priority. So a quick line-level answer from LRCLIB will wait while a word-timed provider is still out. Once there is a clear winner it shows up after two seconds, but a slower provider with better timing can still replace it within the twelve-second lookup. Providers that are down get skipped, and lyrics with no timing at all are not shown.
 
