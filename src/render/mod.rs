@@ -125,12 +125,7 @@ pub enum Screen<'a> {
         second: Option<SecondVoice<'a>>,
     },
     /// No words until the next line: three dots fill as the wait runs out.
-    /// `console` is the Linux console, whose fonts lack the tiny dot's glyphs.
-    Waiting {
-        elapsed: f64,
-        total: f64,
-        console: bool,
-    },
+    Waiting { elapsed: f64, total: f64 },
     /// Track known, lyrics being looked up.
     Searching,
     /// Looked up, nothing found.
@@ -217,11 +212,7 @@ pub fn render(
             };
             vertically_centre(rows, height, overhang)
         }
-        Screen::Waiting {
-            elapsed,
-            total,
-            console,
-        } => waiting(*elapsed, *total, *console, font, width, height, theme),
+        Screen::Waiting { elapsed, total } => waiting(*elapsed, *total, font, width, height, theme),
         Screen::Searching => status_text("searching for lyrics", width, height, theme),
         Screen::NoLyrics => status_text("no lyrics found", width, height, theme),
         Screen::Idle { message } => status_text(message, width, height, theme),
@@ -274,27 +265,23 @@ pub fn help(rows: &[HelpRow<'_>], width: u16, height: u16, theme: Theme) -> Text
     vertically_centre(lines, height, (0, 0))
 }
 
-/// Three tiny dots that grow big one after another as the wait runs out, each
-/// through middle-sized to full before the next one starts, then nothing.
+/// Three faint dots that light up and grow big one after another as the wait
+/// runs out, each to full before the next one starts, then nothing.
 fn waiting(
     elapsed: f64,
     total: f64,
-    console: bool,
     font: &Font,
     width: usize,
     height: usize,
     theme: Theme,
 ) -> Text<'static> {
-    // The tiny one is quarter blocks from Unicode 16's octant set, a quarter
-    // cell each side of the middle of the dot.
-    const BIG: [[&str; 2]; 3] = [
-        [" \u{1CEA0}\u{1CEA3} ", " \u{1CEAB}\u{1CEA8} "],
-        [" ▄▄ ", " ▀▀ "],
-        ["▄██▄", "▀██▀"],
-    ];
+    // A smaller dot needs glyphs few fonts have yet, so the first stage is
+    // the middle dot, faint.
+    const MIDDLE: [&str; 2] = [" ▄▄ ", " ▀▀ "];
+    const FULL: [&str; 2] = ["▄██▄", "▀██▀"];
     const SMALL: [[&str; 1]; 3] = [["·"], ["•"], ["●"]];
-    // Ten even parts: three for each dot, tiny then middle then full, and the
-    // last one blank.
+    // Ten even parts: three for each dot, faint then middle then full, and
+    // the last one blank.
     let part = (elapsed.clamp(0.0, total) / total * 10.0) as usize;
     if part >= 9 {
         return Text::default();
@@ -304,8 +291,9 @@ fn waiting(
     let dots: Vec<(Vec<&str>, Style)> = (0..3)
         .map(|i| match (font.is_plain(), size(i)) {
             (true, s) => (SMALL[s].to_vec(), full),
-            (false, 0) if console => (BIG[1].to_vec(), theme.dim),
-            (false, s) => (BIG[s].to_vec(), full),
+            (false, 0) => (MIDDLE.to_vec(), theme.dim),
+            (false, 1) => (MIDDLE.to_vec(), full),
+            (false, _) => (FULL.to_vec(), full),
         })
         .collect();
     let dot_w = dots[0].0[0].width();

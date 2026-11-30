@@ -161,27 +161,32 @@ fn the_key_overlay_lines_up_its_columns() {
     assert!(lines.iter().any(|l| l.contains("? or Esc to close")));
 }
 
-fn dots(elapsed: f64, total: f64, font: &font::Font) -> Vec<String> {
-    dots_on(elapsed, total, false, font)
-}
-
-fn dots_on(elapsed: f64, total: f64, console: bool, font: &font::Font) -> Vec<String> {
-    let text = render(
-        &Screen::Waiting {
-            elapsed,
-            total,
-            console,
-        },
+fn dots_text(elapsed: f64, total: f64, font: &font::Font) -> ratatui::text::Text<'static> {
+    render(
+        &Screen::Waiting { elapsed, total },
         font,
         60,
         20,
         Theme::default(),
-    );
-    text.lines
+    )
+}
+
+fn dots(elapsed: f64, total: f64, font: &font::Font) -> Vec<String> {
+    dots_text(elapsed, total, font)
+        .lines
         .iter()
         .map(|l| l.to_string())
         .filter(|l| !l.trim().is_empty())
         .collect()
+}
+
+fn faint_dots(elapsed: f64, total: f64) -> usize {
+    dots_text(elapsed, total, &font::block())
+        .lines
+        .iter()
+        .flat_map(|l| &l.spans)
+        .filter(|s| s.content == " ▄▄ " && s.style == Theme::default().dim)
+        .count()
 }
 
 #[test]
@@ -189,17 +194,13 @@ fn the_dots_grow_one_after_another() {
     let block = font::block();
     let early = dots(4.0, 30.0, &block);
     assert_eq!(early.len(), 2, "two rows of dots");
-    assert_eq!(early[0].matches(" ▄▄ ").count(), 1, "{early:?}");
-    assert_eq!(
-        early[0].matches(" \u{1CEA0}\u{1CEA3} ").count(),
-        2,
-        "{early:?}"
-    );
+    assert_eq!(early[0].matches(" ▄▄ ").count(), 3, "{early:?}");
+    assert_eq!(faint_dots(4.0, 30.0), 2, "{early:?}");
 
     let first_full = dots(11.0, 30.0, &block);
     assert_eq!(first_full[0].matches("▄██▄").count(), 1, "{first_full:?}");
     assert_eq!(
-        first_full[0].matches(" \u{1CEA0}\u{1CEA3} ").count(),
+        faint_dots(11.0, 30.0),
         2,
         "the next waits for the last to be full: {first_full:?}"
     );
@@ -219,14 +220,11 @@ fn the_dots_grow_one_after_another() {
 }
 
 #[test]
-fn the_dots_start_tiny_and_clear_before_the_words() {
+fn the_dots_start_faint_and_clear_before_the_words() {
     let block = font::block();
     let start = dots(0.0, 30.0, &block);
-    assert_eq!(
-        start[0].matches(" \u{1CEA0}\u{1CEA3} ").count(),
-        3,
-        "{start:?}"
-    );
+    assert_eq!(start[0].matches(" ▄▄ ").count(), 3, "{start:?}");
+    assert_eq!(faint_dots(0.0, 30.0), 3, "{start:?}");
     assert!(
         dots(27.5, 30.0, &block).is_empty(),
         "the last tenth is blank"
@@ -240,8 +238,14 @@ fn the_dots_start_tiny_and_clear_before_the_words() {
 }
 
 #[test]
-fn the_console_draws_the_tiny_dot_from_glyphs_it_has() {
-    let start = dots_on(0.0, 30.0, true, &font::block());
-    assert_eq!(start[0].matches(" ▄▄ ").count(), 3, "{start:?}");
-    assert!(start.iter().all(|r| !r.contains('\u{1CEA0}')), "{start:?}");
+fn the_dots_use_only_glyphs_every_font_has() {
+    for elapsed in [0.0, 4.0, 11.0, 22.0, 26.0] {
+        let rows = dots(elapsed, 30.0, &font::block());
+        assert!(
+            rows.iter()
+                .flat_map(|r| r.chars())
+                .all(|c| c == ' ' || ('\u{2580}'..='\u{259F}').contains(&c)),
+            "{rows:?}"
+        );
+    }
 }

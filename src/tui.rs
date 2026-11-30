@@ -502,7 +502,6 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
                 Some((start, end)) => Screen::Waiting {
                     elapsed: pos - start,
                     total: end - start,
-                    console: app.console,
                 },
                 None => match timeline.locate(pos) {
                     Position::Line { index } => {
