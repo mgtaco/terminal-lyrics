@@ -108,7 +108,7 @@ fn every_saved_value_loads_back() {
     let path = scratch("round-trip");
     let prefs = Prefs::new(Some(path.clone()));
 
-    for case in [Case::Upper, Case::Lower] {
+    for case in [Case::Upper, Case::Lower, Case::Original] {
         prefs.set("case", case.label()).unwrap();
         assert_eq!(ConfigFile::parse(&read(&path)).unwrap().case, Some(case));
     }

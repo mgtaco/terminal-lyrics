@@ -106,7 +106,7 @@ lyrics
 | `<` `>` | the same in whole seconds, for a song that is badly out |
 | `0` | forget this song's shift and go back to the default |
 | `f` | cycle font: block → compact → mini |
-| `c` | switch between capitals and lowercase |
+| `c` | cycle case: lowercase → capitals → as written |
 | `w` | one word at a time, or whole lines |
 | `h` | cycle the line style: highlight → reveal → brighten → plain |
 | `v` | [cava](https://github.com/karlstav/cava)'s spectrum bars under the lyrics, on or off |
@@ -122,7 +122,7 @@ Handy flags (`lyrics --help` lists them all):
 | --- | --- |
 | `--player spotify` | pin one player when several are running |
 | `--font compact` | smaller letters: `block`, `compact` or `mini` |
-| `--case lower` | lowercase letters instead of capitals |
+| `--case upper` | letter case: `lower` (the default), `upper` or `original` |
 | `--whole-lines` | always show the full phrase, never word by word |
 | `--line-style reveal` | how whole lines show the words being sung: `highlight`, `reveal`, `brighten` or `plain` |
 | `--single-voice` | one line at a time, even when two people are singing |

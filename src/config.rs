@@ -186,8 +186,8 @@ pub enum Dimmed {
 pub struct Config {
     pub player: Option<String>,
     pub font: String,
-    /// Upper or lower. Applied before layout, one character for one, so the
-    /// highlight's offsets still line up.
+    /// Upper, lower or as written. Applied before layout, one character for one,
+    /// so the highlight's offsets still line up.
     pub case: Case,
     /// Where a track that has never been nudged starts; see [`crate::offsets`].
     pub offset_ms: i64,

@@ -29,7 +29,7 @@ pub struct Cli {
     #[arg(long, value_name = "NAME")]
     pub font: Option<String>,
 
-    /// Letter case: `upper` or `lower` (the default).
+    /// Letter case: `upper`, `lower` (the default) or `original`.
     #[arg(long, value_name = "CASE", value_parser = parse_case)]
     pub case: Option<Case>,
 

@@ -11,6 +11,8 @@ pub enum Case {
     Upper,
     #[default]
     Lower,
+    /// As the lyrics were written.
+    Original,
 }
 
 impl Case {
@@ -30,6 +32,7 @@ impl Case {
                     })
                     .collect()
             }
+            Case::Original => text.to_string(),
         }
     }
 
@@ -37,14 +40,16 @@ impl Case {
         match self {
             Case::Upper => "upper",
             Case::Lower => "lower",
+            Case::Original => "original",
         }
     }
 
-    /// The other one, for the `c` key.
+    /// For the `c` key.
     pub fn next(self) -> Case {
         match self {
-            Case::Upper => Case::Lower,
             Case::Lower => Case::Upper,
+            Case::Upper => Case::Original,
+            Case::Original => Case::Lower,
         }
     }
 }
@@ -56,7 +61,10 @@ impl std::str::FromStr for Case {
         match s.trim().to_ascii_lowercase().as_str() {
             "upper" => Ok(Case::Upper),
             "lower" => Ok(Case::Lower),
-            _ => Err(format!("unknown case `{s}`; expected upper or lower")),
+            "original" => Ok(Case::Original),
+            _ => Err(format!(
+                "unknown case `{s}`; expected upper, lower or original"
+            )),
         }
     }
 }
@@ -103,7 +111,7 @@ mod tests {
 
     #[test]
     fn every_case_keeps_the_character_count() {
-        for case in [Case::Upper, Case::Lower] {
+        for case in [Case::Upper, Case::Lower, Case::Original] {
             assert_eq!(
                 case.apply(MIXED).chars().count(),
                 MIXED.chars().count(),
@@ -116,6 +124,7 @@ mod tests {
     fn the_cases_do_what_they_say() {
         assert_eq!(Case::Upper.apply("Señor ß"), "SEÑOR ẞ");
         assert_eq!(Case::Lower.apply("Señor ẞ"), "señor ß");
+        assert_eq!(Case::Original.apply("Señor ẞ ΟΔΟΣ"), "Señor ẞ ΟΔΟΣ");
     }
 
     #[test]
@@ -129,16 +138,17 @@ mod tests {
     }
 
     #[test]
-    fn the_key_toggles_between_the_two() {
-        assert_eq!(Case::Upper.next(), Case::Lower);
+    fn the_key_cycles_through_all_three() {
         assert_eq!(Case::Lower.next(), Case::Upper);
+        assert_eq!(Case::Upper.next(), Case::Original);
+        assert_eq!(Case::Original.next(), Case::Lower);
     }
 
     #[test]
     fn labels_parse_back() {
-        for case in [Case::Upper, Case::Lower] {
+        for case in [Case::Upper, Case::Lower, Case::Original] {
             assert_eq!(case.label().parse::<Case>(), Ok(case));
         }
-        assert!("original".parse::<Case>().is_err());
+        assert!("title".parse::<Case>().is_err());
     }
 }

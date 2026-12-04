@@ -196,8 +196,16 @@ fn flag_beats_file_for_font() {
 #[test]
 fn flag_beats_file_for_case() {
     assert_eq!(resolve(FULL_FILE, &["--case", "lower"]).case, Case::Lower);
-    assert!(Cli::try_parse_from(["lyrics", "--case", "original"]).is_err());
-    assert!(ConfigFile::parse("case = \"original\"").is_err());
+    assert_eq!(
+        resolve(FULL_FILE, &["--case", "original"]).case,
+        Case::Original
+    );
+    assert_eq!(
+        ConfigFile::parse("case = \"original\"").unwrap().case,
+        Some(Case::Original)
+    );
+    assert!(Cli::try_parse_from(["lyrics", "--case", "title"]).is_err());
+    assert!(ConfigFile::parse("case = \"title\"").is_err());
 }
 
 #[test]

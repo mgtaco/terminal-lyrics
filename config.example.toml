@@ -15,7 +15,8 @@
 # A line with an accent on a capital, or a descender, gains a row or two.
 font = "block"
 
-# "upper" (all capitals) or "lower". `c` switches between them while it runs.
+# "upper" (all capitals), "lower" or "original" (as the lyrics were written).
+# `c` cycles through them while it runs.
 case = "lower"
 
 # Where a song starts before you nudge it, in milliseconds; positive shows the
