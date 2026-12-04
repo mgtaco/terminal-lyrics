@@ -176,8 +176,7 @@ lyrics paths                  # where the config, cache and saved offsets live
 lyrics update                 # swap in the latest release
 ```
 
-> [!TIP]
-> If something is not working, start with `lyrics status`. It shows every player and what it is doing, the track it picked, the length the player reported, whether the lyrics have word timings and where they came from.
+If something is not working, start with `lyrics status`. It shows every player and what it is doing, the track it picked, the length the player reported, whether the lyrics have word timings and where they came from.
 
 ## Configuration
 
