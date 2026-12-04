@@ -36,9 +36,6 @@ cargo install terminal-lyrics
 
 **Windows**: download `lyrics-*-x86_64-pc-windows-msvc.tar.gz` from the [latest release](https://github.com/mgtaco/terminal-lyrics/releases/latest), unpack it with `tar -xzf` (built into Windows 10 and later) and put `lyrics.exe` somewhere on your `PATH`.
 
-Run `lyrics` and play something.  
-On macOS the first run will ask to let your terminal control Spotify or Music, which is how it reads what is playing; allow it once and it will stop asking. If you refused, the switch is under System Settings → Privacy & Security → Automation.
-
 To update, run `lyrics update`.  
 `lyrics update x.x.x` gets you a particular release.
 
@@ -70,7 +67,8 @@ tar -xzf lyrics-*.tar.gz
 mkdir -p ~/.local/bin && install -m755 lyrics-*/lyrics ~/.local/bin/lyrics
 ```
 
-Not sure which Linux build? Take musl: it is statically linked, so it will run however old your glibc is.
+> [!TIP]
+> Not sure which Linux build? Take musl: it is statically linked, so it will run however old your glibc is.
 
 **On Arch**, `packaging/aur-bin/` has a `PKGBUILD` that installs the release binary through pacman:
 
@@ -78,7 +76,8 @@ Not sure which Linux build? Take musl: it is statically linked, so it will run h
 cd packaging/aur-bin && makepkg -si
 ```
 
-It will go up on the AUR once account registration there reopens.
+> [!NOTE]
+> It will go up on the AUR once account registration there reopens.
 
 **From a checkout**:
 
@@ -93,9 +92,14 @@ mkdir -p ~/.local/bin && install -m755 target/release/lyrics ~/.local/bin/lyrics
 
 ## Use
 
+Run it and play something:
+
 ```bash
 lyrics
 ```
+
+> [!NOTE]
+> On macOS the first run will ask to let your terminal control Spotify or Music, which is how it reads what is playing; allow it once and it will stop asking. If you refused, the switch is under System Settings → Privacy & Security → Automation.
 
 | key | |
 | --- | --- |
@@ -135,6 +139,9 @@ Handy flags (`lyrics --help` lists them all):
 | `--hide-source` | leave the bottom-left corner empty instead of naming the source |
 | `--hide-title` | leave the bottom-right corner empty instead of naming the song |
 
+> [!TIP]
+> Flags only last for that one run, so for settings you want to keep, use the keys above or the [config file](#configuration) instead. Flags are mostly there for scripts, aliases and one-off tweaks.
+
 <details>
 <summary><b>Per-song sync</b></summary>
 <br>
@@ -169,7 +176,8 @@ lyrics paths                  # where the config, cache and saved offsets live
 lyrics update                 # swap in the latest release
 ```
 
-If something is not working, start with `lyrics status`. It shows every player and what it is doing, the track it picked, the length the player reported, whether the lyrics have word timings and where they came from.
+> [!TIP]
+> If something is not working, start with `lyrics status`. It shows every player and what it is doing, the track it picked, the length the player reported, whether the lyrics have word timings and where they came from.
 
 ## Configuration
 
