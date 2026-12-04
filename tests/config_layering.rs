@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use clap::Parser;
 use terminal_lyrics::cli::Cli;
-use terminal_lyrics::config::{ColorSource, Config, ConfigFile, Sweep};
+use terminal_lyrics::config::{ColorSource, Config, ConfigFile, LineStyle};
 use terminal_lyrics::lyrics::Provider;
 use terminal_lyrics::render::Case;
 
@@ -27,7 +27,7 @@ case = "upper"
 offset_ms = 111
 lrc_dir = "/file/lrc"
 network = false
-sweep = "always"
+line_style = "brighten"
 color_source = "fixed:#ff6600"
 dim_color = "#8888aa"
 word_by_word = false
@@ -47,7 +47,7 @@ fn defaults_apply_with_no_file_and_no_flags() {
     assert_eq!(cfg.case, Case::Lower, "lowercase unless asked for capitals");
     assert_eq!(cfg.offset_ms, 0);
     assert!(cfg.network);
-    assert_eq!(cfg.sweep, Sweep::Auto, "highlighted only where it is real");
+    assert_eq!(cfg.line_style, LineStyle::Highlight);
     assert_eq!(
         cfg.color_source,
         ColorSource::Terminal,
@@ -78,7 +78,7 @@ fn file_overrides_every_default() {
     assert_eq!(cfg.offset_ms, 111);
     assert_eq!(cfg.lrc_dir, Some(PathBuf::from("/file/lrc")));
     assert!(!cfg.network);
-    assert_eq!(cfg.sweep, Sweep::Always);
+    assert_eq!(cfg.line_style, LineStyle::Brighten);
     assert_eq!(cfg.color_source, ColorSource::Fixed([0xff, 0x66, 0x00]));
     assert_eq!(cfg.dim_color, Some([0x88, 0x88, 0xaa]));
     assert!(!cfg.word_by_word);
@@ -92,7 +92,7 @@ fn file_overrides_every_default() {
     assert_ne!(cfg.font, d.font);
     assert_ne!(cfg.case, d.case);
     assert_ne!(cfg.tick_ms, d.tick_ms);
-    assert_ne!(cfg.sweep, d.sweep);
+    assert_ne!(cfg.line_style, d.line_style);
     assert_ne!(cfg.color_source, d.color_source);
     assert_ne!(cfg.dim_color, d.dim_color);
     assert_ne!(cfg.word_by_word, d.word_by_word);
@@ -214,54 +214,53 @@ fn no_network_flag_wins_and_its_absence_defers_to_the_file() {
 }
 
 #[test]
-fn sweep_flags_override_the_file() {
-    // Flag on top of a file that says never.
+fn the_line_style_flag_overrides_the_file() {
+    let style = |file: &str, args: &[&str]| resolve(file, args).line_style;
     assert_eq!(
-        resolve(r#"sweep = "never""#, &["--sweep"]).sweep,
-        Sweep::Always
+        style(r#"line_style = "plain""#, &["--line-style", "reveal"]),
+        LineStyle::Reveal
     );
-    // Flag on top of a file that says always.
+    assert_eq!(style(r#"line_style = "plain""#, &[]), LineStyle::Plain);
     assert_eq!(
-        resolve(r#"sweep = "always""#, &["--no-sweep"]).sweep,
-        Sweep::Never
+        style("", &["--line-style", "Brighten"]),
+        LineStyle::Brighten
     );
-    // Neither flag: the file decides, including choosing auto explicitly.
-    assert_eq!(resolve(r#"sweep = "never""#, &[]).sweep, Sweep::Never);
-    assert_eq!(resolve(r#"sweep = "auto""#, &[]).sweep, Sweep::Auto);
-    // Last flag wins if both are somehow passed.
-    assert_eq!(resolve("", &["--sweep", "--no-sweep"]).sweep, Sweep::Never);
-    assert_eq!(resolve("", &["--no-sweep", "--sweep"]).sweep, Sweep::Always);
+    assert!(Cli::try_parse_from(["lyrics", "--line-style", "sweep"]).is_err());
 }
 
 #[test]
-fn auto_highlights_only_lyrics_with_real_word_timings() {
-    // The whole point of the default: a line-level LRC gets no moving
-    // highlight, because there is nothing real to move it with.
-    assert!(Sweep::Auto.applies(true, false));
-    assert!(!Sweep::Auto.applies(false, false));
-    // The overrides ignore what the source carries.
-    assert!(Sweep::Always.applies(false, false));
-    assert!(Sweep::Always.applies(true, false));
-    assert!(!Sweep::Never.applies(true, false));
-    assert!(!Sweep::Never.applies(false, false));
+fn an_unknown_line_style_is_rejected() {
+    assert!(ConfigFile::parse(r#"line_style = "sweep""#).is_err());
+    assert!(ConfigFile::parse("line_style = true").is_err());
 }
 
 #[test]
-fn auto_drops_the_highlight_when_only_one_word_is_on_screen() {
-    // Nothing for the sweep to point at: the word on screen is the word being
-    // sung. Asking for it outright still gets it.
-    assert!(!Sweep::Auto.applies(true, true));
-    assert!(Sweep::Always.applies(true, true));
-    assert!(!Sweep::Never.applies(true, true));
-    // Word-by-word is ignored for line-level lyrics, and so is this.
-    assert!(!Sweep::Auto.applies(false, true));
+fn a_config_from_before_line_styles_still_loads() {
+    // `h` used to save `sweep`, so it is in plenty of config files.
+    for old in [r#"sweep = "auto""#, r#"sweep = "never""#, "sweep = true"] {
+        assert_eq!(resolve(old, &[]), Config::default(), "{old}");
+    }
 }
 
 #[test]
-fn an_unknown_sweep_mode_is_rejected() {
-    assert!(ConfigFile::parse(r#"sweep = "sometimes""#).is_err());
-    // The old boolean form is a clear error, not a silent fallback.
-    assert!(ConfigFile::parse("sweep = true").is_err());
+fn the_h_key_cycles_through_every_line_style() {
+    let mut seen = vec![LineStyle::Highlight];
+    while seen.len() < 5 {
+        seen.push(seen.last().unwrap().next());
+    }
+    assert_eq!(
+        seen,
+        [
+            LineStyle::Highlight,
+            LineStyle::Reveal,
+            LineStyle::Brighten,
+            LineStyle::Plain,
+            LineStyle::Highlight
+        ]
+    );
+    for style in &seen {
+        assert_eq!(style.label().parse(), Ok(*style));
+    }
 }
 
 #[test]
@@ -306,19 +305,13 @@ fn visualizer_flags_override_the_file() {
 
 #[test]
 fn the_two_display_settings_are_independent() {
-    // One word at a time with no highlight is the default pairing; every other
-    // combination must be reachable.
-    let both = resolve("", &["--sweep", "--word-by-word"]);
-    assert_eq!(both.sweep, Sweep::Always);
-    assert!(both.word_by_word);
+    let words = resolve("", &["--line-style", "reveal", "--word-by-word"]);
+    assert_eq!(words.line_style, LineStyle::Reveal);
+    assert!(words.word_by_word);
 
-    let neither = resolve("", &["--no-sweep", "--whole-lines"]);
-    assert_eq!(neither.sweep, Sweep::Never);
-    assert!(!neither.word_by_word);
-
-    let highlighted_lines = resolve("", &["--sweep", "--whole-lines"]);
-    assert_eq!(highlighted_lines.sweep, Sweep::Always);
-    assert!(!highlighted_lines.word_by_word);
+    let lines = resolve("", &["--line-style", "plain", "--whole-lines"]);
+    assert_eq!(lines.line_style, LineStyle::Plain);
+    assert!(!lines.word_by_word);
 }
 
 #[test]

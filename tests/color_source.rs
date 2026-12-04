@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use ratatui::style::Modifier;
-use terminal_lyrics::config::{ColorSource, accent_from_palette, parse_hex};
+use terminal_lyrics::config::{ColorSource, LineStyle, accent_from_palette, parse_hex};
 use terminal_lyrics::render::{Theme, ThemeColor};
 
 #[test]
@@ -21,10 +21,7 @@ fn an_accent_repaints_only_the_lyric_text() {
         themed.unsung, d.unsung,
         "the accent belongs on the slot a line is actually drawn in"
     );
-    assert_eq!(
-        themed.sung, d.sung,
-        "the sweep highlight stays a palette colour"
-    );
+    assert_eq!(themed.sung, d.sung, "the highlight stays a palette colour");
     assert_eq!(
         themed.dim.fg,
         Some(themed.unsung),
@@ -192,15 +189,15 @@ fn colours_drawn(screen: &terminal_lyrics::render::Screen<'_>, theme: Theme) -> 
 }
 
 #[test]
-fn the_accent_is_visible_with_the_sweep_off() {
-    // The trap: `highlight` is 0 unless `sweep` applies, which by default it
-    // does not, so an accent that only touched `sung` would change nothing on
-    // screen.
+fn the_accent_is_visible_with_nothing_highlighted() {
+    // The trap: word by word, the default, marks nothing sung, so an accent
+    // that only touched `sung` would change nothing on screen.
     let accent = [0x8a, 0x2b, 0xe2];
     let screen = terminal_lyrics::render::Screen::Lyric {
         text: "HELLO",
-        highlight: 0,
+        sung: None,
         reveal: 5,
+        style: LineStyle::Highlight,
         second: None,
     };
     let drawn = colours_drawn(&screen, Theme::with_accent(Some(accent)));
@@ -216,8 +213,9 @@ fn without_an_accent_the_line_is_still_a_palette_colour() {
     // drawn may be a fixed RGB value.
     let screen = terminal_lyrics::render::Screen::Lyric {
         text: "HELLO",
-        highlight: 0,
+        sung: None,
         reveal: 5,
+        style: LineStyle::Highlight,
         second: None,
     };
     for colour in colours_drawn(&screen, Theme::default()) {

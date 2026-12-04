@@ -1,6 +1,7 @@
 //! Prints every font's glyphs, for checking the art in `src/render/fonts/`.
 //! `cargo run --example font_sheet [block|compact|mini] [text…]`.
 
+use terminal_lyrics::config::LineStyle;
 use terminal_lyrics::render::{Screen, Theme, font, render};
 
 const SAMPLES: &[&str] = &[
@@ -44,8 +45,9 @@ fn main() {
         for text in &texts {
             let screen = Screen::Lyric {
                 text,
-                highlight: 0,
+                sung: None,
                 reveal: usize::MAX,
+                style: LineStyle::Highlight,
                 second: None,
             };
             let out = render(&screen, f, width, 200, Theme::default());

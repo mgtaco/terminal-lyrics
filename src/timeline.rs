@@ -1,6 +1,3 @@
-//! The sweep is interpolated when the source has no word tags; that guess is
-//! display-only and never written to disk.
-
 use std::ops::Range;
 
 use crate::lrc::{Lyrics, Word};
@@ -127,37 +124,16 @@ impl Timeline {
         active_word_in(&s.text, &s.words, pos)
     }
 
-    /// Only real word timings move it: the partner's window starts where it was
-    /// cut off, so there is nothing honest to interpolate. Always 0 for a
-    /// backing vocal.
-    pub fn second_highlight_chars(&self, index: usize, pos: f64) -> usize {
-        let Some(s) = self.secondary(index, pos).filter(|s| !s.background) else {
-            return 0;
-        };
-        sweep_words(&s.words, s.text.chars().count(), pos).unwrap_or(0)
+    /// How much of the line has been sung, a whole word at a time: a word
+    /// counts from its first syllable. 0 for a line without word timings.
+    pub fn sung_chars(&self, index: usize, pos: f64) -> usize {
+        self.active_word(index, pos).map_or(0, |w| w.range.end)
     }
 
-    /// Follows word tags when there are any; otherwise an estimate, linear
-    /// across the line by character count.
-    pub fn highlight_chars(&self, index: usize, pos: f64) -> usize {
-        let Some(line) = self.lyrics.lines.get(index) else {
-            return 0;
-        };
-        let total = line.char_len();
-        if total == 0 {
-            return 0;
-        }
-
-        if let Some(chars) = sweep_words(&line.words, total, pos) {
-            return chars;
-        }
-
-        let span = line.end - line.start;
-        if span <= f64::EPSILON {
-            return total;
-        }
-        let frac = ((pos - line.start) / span).clamp(0.0, 1.0);
-        ((total as f64) * frac).round() as usize
+    /// [`Timeline::sung_chars`] for the second voice.
+    pub fn second_sung_chars(&self, index: usize, pos: f64) -> usize {
+        self.second_active_word(index, pos)
+            .map_or(0, |w| w.range.end)
     }
 }
 
@@ -173,26 +149,4 @@ fn active_word_in(text: &str, words: &[Word], pos: f64) -> Option<ActiveWord> {
         range: crate::lrc::word_bounds(text, words, cur)?,
         sung_to: words[cur].range.end,
     })
-}
-
-/// How far real word timings have swept across a voice `total` characters long.
-/// `None` when there are no word timings to follow.
-fn sweep_words(words: &[Word], total: usize, pos: f64) -> Option<usize> {
-    if words.is_empty() {
-        return None;
-    }
-    // Last word that has already started.
-    let started = words.partition_point(|w| w.start <= pos);
-    if started == 0 {
-        return Some(0);
-    }
-    let w = &words[started - 1];
-    let span = w.end - w.start;
-    let frac = if span > f64::EPSILON {
-        ((pos - w.start) / span).clamp(0.0, 1.0)
-    } else {
-        1.0
-    };
-    let width = w.range.end.saturating_sub(w.range.start) as f64;
-    Some((w.range.start + (width * frac).round() as usize).min(total))
 }

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-use crate::config::{ColorSource, Sweep};
+use crate::config::{ColorSource, LineStyle};
 use crate::lyrics::Provider;
 use crate::render::Case;
 use crate::update::Version;
@@ -62,16 +62,11 @@ pub struct Cli {
     #[arg(long, value_name = "#RRGGBB", value_parser = parse_hex)]
     pub dim_color: Option<[u8; 3]>,
 
-    /// Always highlight words as they are sung, even when the timings are
-    /// interpolated or a single word is on screen. By default the highlight
-    /// appears only for whole lines of lyrics that carry real per-word
-    /// timestamps.
-    #[arg(long, overrides_with = "no_sweep")]
-    pub sweep: bool,
-
-    /// Never highlight words; show each line in one colour.
-    #[arg(long, overrides_with = "sweep")]
-    pub no_sweep: bool,
+    /// How whole lines mark the words sung so far: `highlight` (the
+    /// default), `reveal`, `brighten` or `plain`. Only for lyrics with word
+    /// timings, shown with `--whole-lines`.
+    #[arg(long, value_name = "STYLE", value_parser = parse_line_style)]
+    pub line_style: Option<LineStyle>,
 
     /// Show one word at a time when the lyrics carry real word timings.
     /// This is the default; `--whole-lines` turns it off.
@@ -161,6 +156,10 @@ fn parse_case(raw: &str) -> Result<Case, String> {
     raw.parse()
 }
 
+fn parse_line_style(raw: &str) -> Result<LineStyle, String> {
+    raw.parse()
+}
+
 fn parse_color_source(raw: &str) -> Result<ColorSource, String> {
     raw.parse()
 }
@@ -216,16 +215,6 @@ impl Cli {
         match (self.show_title, self.hide_title) {
             (true, false) => Some(true),
             (false, true) => Some(false),
-            _ => None,
-        }
-    }
-
-    /// `--sweep` / `--no-sweep` as an override, or `None` to defer to the
-    /// config file and then the default.
-    pub fn sweep_choice(&self) -> Option<Sweep> {
-        match (self.sweep, self.no_sweep) {
-            (true, false) => Some(Sweep::Always),
-            (false, true) => Some(Sweep::Never),
             _ => None,
         }
     }

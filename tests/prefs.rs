@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use terminal_lyrics::config::{ConfigFile, Sweep};
+use terminal_lyrics::config::{ConfigFile, LineStyle};
 use terminal_lyrics::prefs::Prefs;
 use terminal_lyrics::render::Case;
 
@@ -112,9 +112,17 @@ fn every_saved_value_loads_back() {
         prefs.set("case", case.label()).unwrap();
         assert_eq!(ConfigFile::parse(&read(&path)).unwrap().case, Some(case));
     }
-    for sweep in [Sweep::Auto, Sweep::Always, Sweep::Never] {
-        prefs.set("sweep", sweep.label()).unwrap();
-        assert_eq!(ConfigFile::parse(&read(&path)).unwrap().sweep, Some(sweep));
+    for style in [
+        LineStyle::Highlight,
+        LineStyle::Reveal,
+        LineStyle::Brighten,
+        LineStyle::Plain,
+    ] {
+        prefs.set("line_style", style.label()).unwrap();
+        assert_eq!(
+            ConfigFile::parse(&read(&path)).unwrap().line_style,
+            Some(style)
+        );
     }
     for on in [true, false] {
         prefs.set("word_by_word", on).unwrap();

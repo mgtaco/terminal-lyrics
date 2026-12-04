@@ -238,23 +238,12 @@ fn report_lyrics(cfg: &Config, track: &Track, found: &terminal_lyrics::lyrics::F
             "line-level only"
         }
     );
-    println!(
-        "display   {}",
-        if word_timed && cfg.word_by_word {
-            "one word at a time"
-        } else {
-            "whole lines"
-        }
-    );
-    println!(
-        "highlight {} -> {}",
-        cfg.sweep.label(),
-        if cfg.sweep.applies(word_timed, cfg.word_by_word) {
-            "on"
-        } else {
-            "off"
-        }
-    );
+    let display = match (word_timed, cfg.word_by_word) {
+        (true, true) => "one word at a time".to_string(),
+        (true, false) => format!("whole lines, {} style", cfg.line_style.label()),
+        (false, _) => "whole lines".to_string(),
+    };
+    println!("display   {display}");
     let source = found.source.sync_key();
     match Offsets::new(config::offsets_path()).get(&track.id, source) {
         Some(ms) => println!("tuned     {ms:+}ms  (saved for this song on {source})"),

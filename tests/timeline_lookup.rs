@@ -1,4 +1,4 @@
-//! Line lookup and sweep behaviour, especially at boundaries.
+//! Line lookup and word stepping, especially at boundaries.
 
 use terminal_lyrics::lrc;
 use terminal_lyrics::timeline::{Position, Timeline};
@@ -42,45 +42,42 @@ fn empty_lyrics_never_panic() {
     let t = tl("");
     assert!(t.is_empty());
     assert_eq!(t.locate(0.0), Position::Outro);
-    assert_eq!(t.highlight_chars(0, 5.0), 0);
-    assert_eq!(t.highlight_chars(99, 5.0), 0);
+    assert_eq!(t.sung_chars(0, 5.0), 0);
+    assert_eq!(t.sung_chars(99, 5.0), 0);
 }
 
 #[test]
-fn interpolated_sweep_runs_edge_to_edge() {
+fn line_level_lyrics_have_nothing_to_step_on() {
+    // No guessing from character counts: without word timings nothing is sung.
     let t = tl(SONG);
-    let len = t.line(0).unwrap().char_len();
-    assert_eq!(t.highlight_chars(0, 10.0), 0);
-    assert_eq!(t.highlight_chars(0, 15.0), len / 2);
-    assert_eq!(t.highlight_chars(0, 20.0), len);
-    // Clamped outside the line rather than running off the end.
-    assert_eq!(t.highlight_chars(0, 999.0), len);
-    assert_eq!(t.highlight_chars(0, 0.0), 0);
+    assert_eq!(t.sung_chars(0, 15.0), 0);
+    assert_eq!(t.sung_chars(0, 19.9), 0);
 }
 
 #[test]
-fn word_timings_drive_the_sweep_when_present() {
+fn the_sung_part_steps_a_whole_word_at_a_time() {
     let t = tl("[00:12.00]<00:12.00>Hello <00:12.50>there <00:13.20>world\n[00:20.00]next\n");
     assert!(t.lyrics().has_word_timings());
 
-    // Start of "Hello".
-    assert_eq!(t.highlight_chars(0, 12.0), 0);
-    // "Hello" complete, "there" not yet started.
-    assert_eq!(t.highlight_chars(0, 12.5), 6);
-    // Midway through "there" (12.5..13.2): 6 + round(5 * 0.5) ≈ 8.
-    let mid = t.highlight_chars(0, 12.85);
-    assert!((7..=9).contains(&mid), "got {mid}");
-    // Past the final word: whole line lit, never beyond its length.
+    assert_eq!(
+        t.sung_chars(0, 12.0),
+        5,
+        "\"Hello\" whole as soon as it starts"
+    );
+    assert_eq!(t.sung_chars(0, 12.49), 5);
+    assert_eq!(t.sung_chars(0, 12.5), 11, "then \"there\"");
+    assert_eq!(t.sung_chars(0, 12.85), 11, "and nothing in between");
     let len = t.line(0).unwrap().char_len();
-    assert_eq!(t.highlight_chars(0, 19.9), len);
+    assert_eq!(t.sung_chars(0, 13.2), len);
+    assert_eq!(t.sung_chars(0, 19.9), len, "never beyond the line");
 }
 
 #[test]
-fn blank_gap_lines_highlight_nothing() {
+fn blank_gap_lines_have_nothing_sung() {
     let t = tl("[00:10.00]words here\n[00:12.00]\n[00:15.00]more words\n");
     let gap = 1;
     assert!(t.line(gap).unwrap().is_blank());
-    assert_eq!(t.highlight_chars(gap, 13.0), 0);
+    assert_eq!(t.sung_chars(gap, 13.0), 0);
 }
 
 #[test]
@@ -141,28 +138,6 @@ fn a_line_without_word_tags_has_no_active_word() {
     assert_eq!(t.active_word(1, 21.0), None);
 }
 
-#[test]
-fn the_highlight_offset_rebases_onto_the_active_word() {
-    let t = tl(WORDED);
-    // Midway through "two" (11.0..11.5): absolute offset sits inside 4..7.
-    let abs = t.highlight_chars(0, 11.25);
-    let word = t.active_word(0, 11.25).unwrap();
-    assert_eq!(
-        word.range,
-        4..7,
-        "\"two\" occupies chars 4..7 of \"one two three\""
-    );
-    let relative = abs.saturating_sub(word.range.start);
-    assert!(
-        relative <= 3,
-        "highlight must stay inside the word, got {relative}"
-    );
-    assert!(
-        relative >= 1,
-        "and must have advanced into it, got {relative}"
-    );
-}
-
 const SYLLABLES: &str =
     "[00:10.00]<00:10.00>be<00:10.40>lieve<00:10.90> <00:11.00>it<00:11.40>\n[00:20.00]after\n";
 
@@ -194,16 +169,11 @@ fn a_syllable_timed_word_builds_up_instead_of_being_replaced() {
 }
 
 #[test]
-fn the_highlight_keeps_up_with_a_word_that_is_still_growing() {
+fn a_syllable_timed_word_is_sung_whole_from_its_first_syllable() {
     let t = tl(SYLLABLES);
-    // Midway through "lieve" (10.40..10.90), which is chars 2..7 of the line.
-    let word = t.active_word(0, 10.65).unwrap();
-    assert_eq!(word.range, 0..7, "laid out as the whole word");
-    let relative = t.highlight_chars(0, 10.65).saturating_sub(word.range.start);
-    assert!(
-        (3..=7).contains(&relative),
-        "the highlight must be past \"be\" and inside the word, got {relative}"
-    );
+    assert_eq!(t.sung_chars(0, 10.0), 7, "all of \"believe\" on \"be\"");
+    assert_eq!(t.sung_chars(0, 10.65), 7);
+    assert_eq!(t.sung_chars(0, 11.2), 10);
 }
 
 /// A line with a backing vocal that comes in partway through it and stops
@@ -276,7 +246,7 @@ fn a_background_vocal_without_word_timings_is_drawn_whole() {
     let s = t.secondary(index, 13.0).expect("the backing vocal is up");
     assert!(s.words.is_empty());
     assert_eq!(t.second_active_word(index, 13.0), None);
-    assert_eq!(t.second_highlight_chars(index, 13.0), 0);
+    assert_eq!(t.second_sung_chars(index, 13.0), 0);
 }
 
 /// A word-timed line with a word-timed backing vocal over it.
@@ -287,7 +257,7 @@ const WORD_TIMED_BACKGROUND: &str = "\
 ";
 
 #[test]
-fn a_background_vocal_goes_word_by_word_but_is_never_swept() {
+fn a_background_vocal_goes_word_by_word() {
     let t = tl(WORD_TIMED_BACKGROUND);
     let Position::Line { index } = t.locate(12.5) else {
         panic!("the first line is up")
@@ -296,7 +266,6 @@ fn a_background_vocal_goes_word_by_word_but_is_never_swept() {
     assert_eq!(s.text, "ooh yeah", "the brackets are off");
     assert_eq!(second_word(&t, index, 12.5).as_deref(), Some("ooh"));
     assert_eq!(second_word(&t, index, 13.5).as_deref(), Some("yeah"));
-    assert_eq!(t.second_highlight_chars(index, 13.5), 0, "it is texture");
 }
 
 /// Two word-timed voices singing over each other for two and a half seconds.
@@ -333,13 +302,13 @@ fn a_duet_partner_goes_word_by_word_alongside_the_line() {
 }
 
 #[test]
-fn a_duet_partner_sweeps_to_its_own_word_timings() {
+fn a_duet_partner_steps_to_its_own_word_timings() {
     let t = tl(WORD_TIMED_DUET);
     let Position::Line { index } = t.locate(13.25) else {
         panic!("the second voice has taken over")
     };
-    // Halfway through "here" (12.5 to 14.0), which starts at char 12.
-    assert_eq!(t.second_highlight_chars(index, 13.25), 14);
+    // Halfway through "here" (12.5 to 14.0), which is chars 12..16.
+    assert_eq!(t.second_sung_chars(index, 13.25), 16);
     // Its last word runs to when that voice stops, not to when it was cut off.
     let s = t.secondary(index, 13.25).unwrap();
     assert!((s.words.last().unwrap().end - 14.0).abs() < 0.001);

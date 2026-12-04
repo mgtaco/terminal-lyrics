@@ -2,7 +2,7 @@
 # Copy to ~/.config/terminal-lyrics/config.toml — every key is optional, and
 # every one of them is also a command-line flag, which takes precedence.
 # The f, c, w, h, v, s and t keys save their choice here (font, case,
-# word_by_word, sweep, visualizer, show_source, show_title), changing only that
+# word_by_word, line_style, visualizer, show_source, show_title), changing only that
 # line and keeping your comments.
 
 # Which player to follow. Omit to let the program choose, which prefers whatever
@@ -51,8 +51,9 @@ network = true
 # `lyrics paths` prints where the cache is.
 providers = ["lrcred", "betterlyrics", "unison", "lyricsplus", "netease", "deezer", "lrclib", "youtubemusic", "kugou"]
 
-# Show one word at a time when the lyrics carry real per-word timings.
-# Lines without word timings are always shown whole.
+# Show one word at a time when the lyrics carry real per-word timings, or set
+# false for whole lines, drawn in line_style. Lines without word timings are
+# always shown whole. The `w` key switches between them.
 word_by_word = true
 
 # When two voices are singing at once, show both, stacked. A background vocal
@@ -65,7 +66,7 @@ overlapping_voices = true
 # display is drawn in your terminal's own palette entries, so it already follows
 # whatever colour scheme the terminal is set to. Naming a source here repaints
 # the lyric text, background vocals and status lines (the same colour, drawn
-# faint) and nothing else: the sweep highlight stays a terminal palette colour.
+# faint) and nothing else: the highlight stays a terminal palette colour.
 #
 #   terminal        the terminal's palette, untouched (default)
 #   pywal           ~/.cache/wal/colors.json, as written by pywal
@@ -83,13 +84,14 @@ color_source = "terminal"
 # name a colour for them here instead.
 # dim_color = "#9a9cae"
 
-# When to highlight the sung part of what is on screen.
-#   "never"  — no highlight
-#   "auto"   — only when the lyrics carry real per-word timestamps and the whole
-#              line is on screen; with word_by_word there is nothing to point at
-#              (default)
-#   "always" — also for line-level lyrics, where the highlight is an estimate
-sweep = "auto"
+# How whole lines (word_by_word = false) show the words being sung, a whole
+# word at a time. Only lyrics with real per-word timings get one; line-level
+# lyrics are always plain. The `h` key cycles through them.
+#   "highlight" — sung words in the highlight colour (default)
+#   "reveal"    — words appear one at a time as they are sung
+#   "brighten"  — the line starts faint and each word lights up as it is sung
+#   "plain"     — no marking
+line_style = "highlight"
 
 # Spectrum bars from cava under the lyrics. They stand on the status line and
 # reach halfway up the space between it and the text, so a long line that wraps
@@ -117,8 +119,8 @@ update_check = true
 # corner stops showing once this reaches 2; set it back to 0 to see it again.
 help_opened = 0
 
-# Redraw interval in milliseconds (10–1000). Only the sweep moves between
-# player events, and unchanged cells are not redrawn at all. cava's bars
+# Redraw interval in milliseconds (10–1000): how soon after it is sung a word
+# shows. Unchanged cells are not redrawn at all. cava's bars
 # redraw on their own, 60 times a second.
 tick_ms = 30
 

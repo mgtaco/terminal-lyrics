@@ -119,46 +119,54 @@ impl TryFrom<String> for ColorSource {
     }
 }
 
-/// When to highlight individual words as they are sung.
+/// How a whole line marks the words sung so far. Word by word has nothing to
+/// mark, and a line without word timings nothing to step on, so both draw plain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Sweep {
-    /// Only with real per-word timestamps and the whole line on screen:
-    /// anything else highlights a guess, or a lone word with nothing left to
-    /// point at.
-    Auto,
-    /// Always highlight, interpolating across the phrase when the source is
-    /// line-level.
-    Always,
-    /// Never highlight; show each line in one colour.
-    Never,
+pub enum LineStyle {
+    /// Sung words in the highlight colour.
+    Highlight,
+    /// Each word appears as it is sung.
+    Reveal,
+    /// The line starts faint and each word lights up as it is sung.
+    Brighten,
+    /// No marking.
+    Plain,
 }
 
-impl Sweep {
-    /// `Auto` stays out of the way at one word on screen: a lone word already
-    /// says which word is being sung.
-    pub fn applies(self, has_word_timings: bool, word_by_word: bool) -> bool {
-        match self {
-            Sweep::Auto => has_word_timings && !word_by_word,
-            Sweep::Always => true,
-            Sweep::Never => false,
-        }
-    }
-
+impl LineStyle {
     pub fn label(self) -> &'static str {
         match self {
-            Sweep::Auto => "auto",
-            Sweep::Always => "always",
-            Sweep::Never => "never",
+            LineStyle::Highlight => "highlight",
+            LineStyle::Reveal => "reveal",
+            LineStyle::Brighten => "brighten",
+            LineStyle::Plain => "plain",
         }
     }
 
     /// Order used by the `h` key.
-    pub fn next(self) -> Sweep {
+    pub fn next(self) -> LineStyle {
         match self {
-            Sweep::Auto => Sweep::Always,
-            Sweep::Always => Sweep::Never,
-            Sweep::Never => Sweep::Auto,
+            LineStyle::Highlight => LineStyle::Reveal,
+            LineStyle::Reveal => LineStyle::Brighten,
+            LineStyle::Brighten => LineStyle::Plain,
+            LineStyle::Plain => LineStyle::Highlight,
+        }
+    }
+}
+
+impl std::str::FromStr for LineStyle {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, String> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "highlight" => Ok(LineStyle::Highlight),
+            "reveal" => Ok(LineStyle::Reveal),
+            "brighten" => Ok(LineStyle::Brighten),
+            "plain" => Ok(LineStyle::Plain),
+            _ => Err(format!(
+                "unknown line style `{s}`; expected highlight, reveal, brighten or plain"
+            )),
         }
     }
 }
@@ -170,20 +178,20 @@ pub struct Config {
     pub player: Option<String>,
     pub font: String,
     /// Upper or lower. Applied before layout, one character for one, so the
-    /// sweep's offsets still line up.
+    /// highlight's offsets still line up.
     pub case: Case,
     /// Where a track that has never been nudged starts; see [`crate::offsets`].
     pub offset_ms: i64,
     pub lrc_dir: Option<PathBuf>,
     pub network: bool,
-    pub sweep: Sweep,
+    pub line_style: LineStyle,
     /// Where the accent colour comes from. `Terminal` leaves the palette alone.
     pub color_source: ColorSource,
     /// A literal colour for background vocals and the status lines. `None`
     /// draws them as the lyric colour with the terminal's faint attribute.
     pub dim_color: Option<[u8; 3]>,
-    /// Show one word at a time when the lyrics carry real word timings.
-    /// Ignored for line-level sources, which have nothing to split on.
+    /// Show one word at a time when the lyrics carry real word timings, or
+    /// whole lines drawn in `line_style`. Line-level sources are always whole.
     pub word_by_word: bool,
     /// Stack a second voice above the line when two sing at once; off shows the
     /// one that came in most recently.
@@ -200,7 +208,7 @@ pub struct Config {
     pub update_check: bool,
     /// Times the key overlay has been opened; the "? for keys" hint stops at two.
     pub help_opened: u32,
-    /// Redraw interval. Only the sweep highlight moves between player events.
+    /// Redraw interval: how soon after it is sung a word shows.
     pub tick_ms: u64,
     /// How far the predicted position may drift from the player's own
     /// `Position` before we re-anchor the clock.
@@ -219,7 +227,7 @@ impl Default for Config {
             offset_ms: 0,
             lrc_dir: None,
             network: true,
-            sweep: Sweep::Auto,
+            line_style: LineStyle::Highlight,
             color_source: ColorSource::Terminal,
             dim_color: None,
             word_by_word: true,
@@ -246,7 +254,7 @@ pub struct ConfigFile {
     pub offset_ms: Option<i64>,
     pub lrc_dir: Option<PathBuf>,
     pub network: Option<bool>,
-    pub sweep: Option<Sweep>,
+    pub line_style: Option<LineStyle>,
     pub color_source: Option<ColorSource>,
     #[serde(default, deserialize_with = "deserialize_hex")]
     pub dim_color: Option<[u8; 3]>,
@@ -262,8 +270,9 @@ pub struct ConfigFile {
     /// An unknown name here is an error, not a silent skip: it would otherwise
     /// look exactly like the provider being unreachable.
     pub providers: Option<Vec<Provider>>,
-    /// Settings for providers that are gone. Accepted and ignored, so a config
-    /// written for an older version still loads.
+    /// Settings that are gone. Accepted and ignored, so a config written for
+    /// an older version still loads.
+    pub sweep: Option<toml::Value>,
     pub lyricsplus_url: Option<toml::Value>,
     pub lrcmux_url: Option<toml::Value>,
     pub lrcmux_sources: Option<toml::Value>,
@@ -301,7 +310,7 @@ impl Config {
             } else {
                 file.network.unwrap_or(d.network)
             },
-            sweep: cli.sweep_choice().or(file.sweep).unwrap_or(d.sweep),
+            line_style: cli.line_style.or(file.line_style).unwrap_or(d.line_style),
             color_source: cli
                 .color_source
                 .clone()

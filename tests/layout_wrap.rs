@@ -2,6 +2,7 @@
 //! ever dropped, however narrow the terminal gets.
 
 use ratatui::style::{Color, Modifier, Style};
+use terminal_lyrics::config::LineStyle;
 use terminal_lyrics::render::layout::{Layout, layout, layout_fitting};
 use terminal_lyrics::render::{LINE_GAP, Screen, SecondVoice, Theme, font, render};
 
@@ -76,7 +77,7 @@ fn a_word_wider_than_the_terminal_is_broken_not_discarded() {
 }
 
 #[test]
-fn source_indices_survive_wrapping_so_the_sweep_stays_aligned() {
+fn source_indices_survive_wrapping_so_the_highlight_stays_aligned() {
     let f = font::mini();
     let text = "one two three";
     let l = layout(text, &f, 7);
@@ -120,8 +121,9 @@ fn rendering_fills_exactly_the_area_it_was_given() {
     let text = render(
         &Screen::Lyric {
             text: "HELLO",
-            highlight: 0,
+            sung: None,
             reveal: 5,
+            style: LineStyle::Highlight,
             second: None,
         },
         &f,
@@ -143,8 +145,9 @@ fn the_highlight_splits_the_line_at_the_right_character() {
     let text = render(
         &Screen::Lyric {
             text: "abcdef",
-            highlight: 3,
+            sung: Some(3),
             reveal: 6,
+            style: LineStyle::Highlight,
             second: None,
         },
         &f,
@@ -166,14 +169,123 @@ fn the_highlight_splits_the_line_at_the_right_character() {
     assert_eq!(sung, "abc");
 }
 
+/// Every inked character in plain text, with the style it was drawn in.
+fn cells(screen: &Screen<'_>) -> Vec<(char, Style)> {
+    render(screen, &font::mini(), 20, 10, Theme::default())
+        .lines
+        .iter()
+        .flat_map(|l| l.spans.iter())
+        .flat_map(|s| {
+            s.content
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .map(|c| (c, s.style))
+        })
+        .collect()
+}
+
+fn line_in(style: LineStyle, sung: Option<usize>) -> Vec<(char, Style)> {
+    cells(&Screen::Lyric {
+        text: "abcdef",
+        sung,
+        reveal: 6,
+        style,
+        second: None,
+    })
+}
+
+#[test]
+fn each_line_style_marks_the_sung_words_its_own_way() {
+    let theme = Theme::default();
+    let lit = Style::default().fg(theme.unsung);
+    let bold = Style::default().fg(theme.sung).add_modifier(Modifier::BOLD);
+    let styled = |text: &str, style: Style| text.chars().map(|c| (c, style)).collect::<Vec<_>>();
+    let join = |a: Vec<(char, Style)>, b: Vec<(char, Style)>| [a, b].concat();
+
+    assert_eq!(
+        line_in(LineStyle::Highlight, Some(3)),
+        join(styled("abc", bold), styled("def", lit))
+    );
+    assert_eq!(
+        line_in(LineStyle::Brighten, Some(3)),
+        join(styled("abc", lit), styled("def", theme.dim))
+    );
+    assert_eq!(line_in(LineStyle::Reveal, Some(3)), styled("abc", lit));
+    assert_eq!(line_in(LineStyle::Plain, Some(3)), styled("abcdef", lit));
+}
+
+#[test]
+fn nothing_is_marked_without_word_timings() {
+    let lit = Style::default().fg(Theme::default().unsung);
+    for style in [
+        LineStyle::Highlight,
+        LineStyle::Reveal,
+        LineStyle::Brighten,
+        LineStyle::Plain,
+    ] {
+        let drawn = line_in(style, None);
+        assert_eq!(drawn.len(), 6, "{style:?} hid something");
+        assert!(drawn.iter().all(|(_, s)| *s == lit), "{style:?}: {drawn:?}");
+    }
+}
+
+#[test]
+fn a_background_vocal_takes_only_the_reveal_style() {
+    let dim = Theme::default().dim;
+    let backing = |style| {
+        cells(&Screen::Lyric {
+            text: "abc",
+            sung: Some(3),
+            reveal: 3,
+            style,
+            second: Some(SecondVoice {
+                text: "xyz",
+                background: true,
+                sung: Some(1),
+                reveal: 3,
+            }),
+        })
+        .into_iter()
+        .filter(|(c, _)| "xyz".contains(*c))
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(backing(LineStyle::Reveal), [('x', dim)]);
+    for style in [LineStyle::Highlight, LineStyle::Brighten, LineStyle::Plain] {
+        assert_eq!(
+            backing(style),
+            [('x', dim), ('y', dim), ('z', dim)],
+            "{style:?}"
+        );
+    }
+}
+
+#[test]
+fn a_duet_partner_without_word_timings_is_drawn_whole() {
+    let lit = Style::default().fg(Theme::default().unsung);
+    let drawn = cells(&Screen::Lyric {
+        text: "abc",
+        sung: Some(1),
+        reveal: 3,
+        style: LineStyle::Reveal,
+        second: Some(SecondVoice {
+            text: "xyz",
+            background: false,
+            sung: None,
+            reveal: 3,
+        }),
+    });
+    assert_eq!(drawn, [('x', lit), ('y', lit), ('z', lit), ('a', lit)]);
+}
+
 #[test]
 fn a_blank_lyric_line_renders_nothing() {
     let f = font::block();
     let text = render(
         &Screen::Lyric {
             text: "   ",
-            highlight: 0,
+            sung: None,
             reveal: 3,
+            style: LineStyle::Highlight,
             second: None,
         },
         &f,
@@ -192,8 +304,9 @@ fn a_one_column_terminal_does_not_panic() {
     let _ = render(
         &Screen::Lyric {
             text: "HELLO WORLD",
-            highlight: 2,
+            sung: Some(2),
             reveal: 11,
+            style: LineStyle::Highlight,
             second: None,
         },
         &f,
@@ -217,8 +330,9 @@ fn a_partly_revealed_word_holds_the_place_of_the_whole_one() {
     let whole = render(
         &Screen::Lyric {
             text: "believe",
-            highlight: 0,
+            sung: None,
             reveal: 7,
+            style: LineStyle::Highlight,
             second: None,
         },
         &f,
@@ -229,8 +343,9 @@ fn a_partly_revealed_word_holds_the_place_of_the_whole_one() {
     let part = render(
         &Screen::Lyric {
             text: "believe",
-            highlight: 0,
+            sung: None,
             reveal: 2,
+            style: LineStyle::Highlight,
             second: None,
         },
         &f,
@@ -287,8 +402,9 @@ fn drawn_in(styles: &[Style], colour: Color) -> bool {
 fn lyric<'a>(text: &'a str, second: Option<SecondVoice<'a>>) -> Screen<'a> {
     Screen::Lyric {
         text,
-        highlight: 0,
+        sung: None,
         reveal: text.chars().count(),
+        style: LineStyle::Highlight,
         second,
     }
 }
@@ -302,7 +418,7 @@ fn the_second_voice_is_drawn_above_the_main_line() {
             Some(SecondVoice {
                 text: "OOH",
                 background: true,
-                highlight: 0,
+                sung: None,
                 reveal: usize::MAX,
             }),
         ),
@@ -340,7 +456,7 @@ fn a_background_voice_leaves_the_line_where_it_would_be_alone() {
     let backed = lit_rows(Some(SecondVoice {
         text: "OOH",
         background: true,
-        highlight: 0,
+        sung: None,
         reveal: usize::MAX,
     }));
     assert_eq!(backed, lit_rows(None));
@@ -357,7 +473,7 @@ fn a_background_voice_stays_put_when_either_voice_brings_an_accent_or_a_descende
                 Some(SecondVoice {
                     text: backing,
                     background: true,
-                    highlight: 0,
+                    sung: None,
                     reveal: usize::MAX,
                 }),
             ),
@@ -390,7 +506,7 @@ fn a_background_voice_is_dimmed_and_a_size_smaller() {
             Some(SecondVoice {
                 text: "OOH",
                 background: true,
-                highlight: 0,
+                sung: None,
                 reveal: usize::MAX,
             }),
         ),
@@ -410,7 +526,7 @@ fn a_background_voice_is_dimmed_and_a_size_smaller() {
 }
 
 #[test]
-fn a_duet_partner_is_swept_and_revealed_like_the_line() {
+fn a_duet_partner_is_highlighted_and_revealed_like_the_line() {
     let theme = Theme::default();
     let screen = |background| {
         render(
@@ -419,7 +535,7 @@ fn a_duet_partner_is_swept_and_revealed_like_the_line() {
                 Some(SecondVoice {
                     text: "NEED",
                     background,
-                    highlight: 2,
+                    sung: Some(2),
                     reveal: usize::MAX,
                 }),
             ),
@@ -438,7 +554,7 @@ fn a_duet_partner_is_swept_and_revealed_like_the_line() {
     let backing = inked(&screen(true));
     assert!(
         backing.iter().all(|(_, c)| !drawn_in(c, theme.sung)),
-        "a backing vocal is never swept"
+        "a backing vocal is never highlighted"
     );
 
     // Nothing reached yet: the partner holds its space and draws nothing.
@@ -448,7 +564,7 @@ fn a_duet_partner_is_swept_and_revealed_like_the_line() {
             Some(SecondVoice {
                 text: "NEED",
                 background: false,
-                highlight: 0,
+                sung: None,
                 reveal: 0,
             }),
         ),
@@ -469,7 +585,7 @@ fn a_duet_partner_is_full_size_and_lit() {
             Some(SecondVoice {
                 text: "NEED",
                 background: false,
-                highlight: 0,
+                sung: None,
                 reveal: usize::MAX,
             }),
         ),
@@ -501,7 +617,7 @@ fn both_voices_step_down_together_before_either_is_dropped() {
             Some(SecondVoice {
                 text: "OOH",
                 background: true,
-                highlight: 0,
+                sung: None,
                 reveal: usize::MAX,
             }),
         ),
@@ -542,7 +658,7 @@ fn the_main_line_keeps_its_solo_size_when_the_second_voice_is_dropped() {
                        ALONGSIDE ANYTHING AT ALL NO MATTER HOW FAR EITHER OF \
                        THE TWO VOICES STEPS DOWN IN SIZE FIRST",
                 background: true,
-                highlight: 0,
+                sung: None,
                 reveal: usize::MAX,
             }),
         ),
@@ -573,7 +689,7 @@ fn a_blank_main_line_still_draws_its_second_voice() {
             Some(SecondVoice {
                 text: "OOH",
                 background: true,
-                highlight: 0,
+                sung: None,
                 reveal: usize::MAX,
             }),
         ),
@@ -603,8 +719,9 @@ fn the_capitals_stay_put_when_a_word_brings_an_accent_or_a_descender() {
         let out = render(
             &Screen::Lyric {
                 text,
-                highlight: 0,
+                sung: None,
                 reveal: text.chars().count(),
+                style: LineStyle::Highlight,
                 second: None,
             },
             &f,

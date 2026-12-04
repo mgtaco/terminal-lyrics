@@ -131,7 +131,7 @@ fn ordinary_ticks_do_not_jitter_the_display() {
         t0,
     );
     // A tick that agrees with the prediction to within the threshold must not
-    // re-anchor, or the sweep would visibly stutter once a second.
+    // re-anchor, or the lyrics would visibly stutter once a second.
     let tick_at = t0 + Duration::from_secs(1);
     let change = e.apply(
         PlayerEvent::Tick {

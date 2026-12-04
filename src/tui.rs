@@ -36,8 +36,6 @@ enum LyricState {
     Ready {
         timeline: Box<Timeline>,
         source: Source,
-        /// Real per-word timestamps, decided once when the lyrics load.
-        word_timed: bool,
         /// What the timeline was built from, so an answer that changes
         /// nothing does not rebuild it.
         raw: String,
@@ -47,11 +45,9 @@ enum LyricState {
 }
 
 fn ready_from(found: crate::lyrics::Found) -> LyricState {
-    let word_timed = found.lyrics.has_word_timings();
     LyricState::Ready {
         timeline: Box::new(Timeline::new(found.lyrics)),
         source: found.source,
-        word_timed,
         raw: found.raw,
     }
 }
@@ -483,9 +479,9 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
         let mut line_text = String::new();
         let mut second_text = String::new();
         let mut second_background = false;
-        let mut second_highlight = 0usize;
+        let mut second_sung = None;
         let mut second_reveal = 0usize;
-        let mut highlight = 0usize;
+        let mut sung = None;
         let mut reveal = 0usize;
 
         let screen = match &app.state {
@@ -494,11 +490,7 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
             },
             LyricState::Searching => Screen::Searching,
             LyricState::Missing => Screen::NoLyrics,
-            LyricState::Ready {
-                timeline,
-                word_timed,
-                ..
-            } => match timeline.wait(pos) {
+            LyricState::Ready { timeline, .. } => match timeline.wait(pos) {
                 Some((start, end)) => Screen::Waiting {
                     elapsed: pos - start,
                     total: end - start,
@@ -506,13 +498,6 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
                 None => match timeline.locate(pos) {
                     Position::Line { index } => {
                         if let Some(line) = timeline.line(index) {
-                            let sweep = app.cfg.sweep.applies(*word_timed, app.cfg.word_by_word);
-                            highlight = if sweep {
-                                timeline.highlight_chars(index, pos)
-                            } else {
-                                0
-                            };
-
                             // The parser always works out the second voice; this
                             // only decides whether we ask.
                             let mut voice = None;
@@ -535,19 +520,12 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
                                 && !line.words.is_empty()
                                 && partner.is_none_or(|p| !p.words.is_empty());
 
-                            // The second voice gets the line's split, and a duet
-                            // partner its sweep; a background vocal is never swept.
-                            if let Some(s) = voice {
-                                second_highlight = if sweep {
-                                    timeline.second_highlight_chars(index, pos)
-                                } else {
-                                    0
-                                };
-                                if split && !s.words.is_empty() {
-                                    match timeline.second_active_word(index, pos) {
+                            // The second voice gets the line's split, or its style;
+                            // a voice without word timings is drawn whole and plain.
+                            if voice.is_some_and(|s| !s.words.is_empty()) {
+                                match split {
+                                    true => match timeline.second_active_word(index, pos) {
                                         Some(word) => {
-                                            second_highlight =
-                                                second_highlight.saturating_sub(word.range.start);
                                             second_reveal = word.revealed();
                                             second_text = second_text
                                                 .chars()
@@ -556,6 +534,9 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
                                                 .collect();
                                         }
                                         None => second_text.clear(),
+                                    },
+                                    false => {
+                                        second_sung = Some(timeline.second_sung_chars(index, pos));
                                     }
                                 }
                             }
@@ -569,9 +550,6 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
                                     // not: hold the screen rather than flash the
                                     // whole line for a frame.
                                     if let Some(word) = timeline.active_word(index, pos) {
-                                        // The highlight is an offset into the whole
-                                        // line; rebase it onto the word on screen.
-                                        highlight = highlight.saturating_sub(word.range.start);
                                         reveal = word.revealed();
                                         line_text = line
                                             .text
@@ -584,6 +562,9 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
                                 false => {
                                     line_text = line.text.clone();
                                     reveal = line.char_len();
+                                    if !line.words.is_empty() {
+                                        sung = Some(timeline.sung_chars(index, pos));
+                                    }
                                 }
                             }
                         }
@@ -593,12 +574,13 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
                         second_text = app.cfg.case.apply(&second_text);
                         Screen::Lyric {
                             text: &line_text,
-                            highlight,
+                            sung,
                             reveal,
+                            style: app.cfg.line_style,
                             second: (!second_text.is_empty()).then_some(SecondVoice {
                                 text: &second_text,
                                 background: second_background,
-                                highlight: second_highlight,
+                                sung: second_sung,
                                 reveal: second_reveal,
                             }),
                         }
@@ -698,7 +680,7 @@ fn help_rows(app: &App) -> Vec<HelpRow<'static>> {
         row("f", "font", app.font.name.to_string()),
         row("c", "case", app.cfg.case.label().to_string()),
         row("w", "word by word", on(app.cfg.word_by_word)),
-        row("h", "highlight", app.cfg.sweep.label().to_string()),
+        row("h", "line style", app.cfg.line_style.label().to_string()),
         row("v", "visualizer", on(app.cfg.visualizer)),
         row("s", "lyrics source", shown(app.cfg.show_source)),
         row("t", "song name", shown(app.cfg.show_title)),
@@ -846,18 +828,13 @@ async fn handle_key(
             app.remember("case", case, format!("case: {case}"));
         }
         KeyCode::Char('h') => {
-            app.cfg.sweep = app.cfg.sweep.next();
-            let active = matches!(
-                app.state,
-                LyricState::Ready { word_timed, .. }
-                    if app.cfg.sweep.applies(word_timed, app.cfg.word_by_word)
-            );
-            let sweep = app.cfg.sweep.label();
-            app.remember(
-                "sweep",
-                sweep,
-                format!("highlight: {sweep} ({})", if active { "on" } else { "off" }),
-            );
+            app.cfg.line_style = app.cfg.line_style.next();
+            let style = app.cfg.line_style.label();
+            let msg = match app.cfg.word_by_word {
+                true => format!("line style: {style}  (for whole lines, w)"),
+                false => format!("line style: {style}"),
+            };
+            app.remember("line_style", style, msg);
         }
         KeyCode::Char('w') => {
             app.cfg.word_by_word = !app.cfg.word_by_word;

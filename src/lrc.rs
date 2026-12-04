@@ -27,7 +27,7 @@ pub struct Secondary {
     pub text: String,
     /// Measured in its own `text`, so it can go word by word alongside the
     /// line. A background vocal steps through its words too, but is never
-    /// swept.
+    /// highlighted.
     pub words: Vec<Word>,
     /// Background vocals are dimmed and drawn a size smaller. The other half of
     /// a duet is neither: it is a co-equal voice.

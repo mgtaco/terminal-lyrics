@@ -5,6 +5,7 @@ use std::fs::File;
 use std::path::Path;
 
 use anyhow::Result;
+use terminal_lyrics::config::LineStyle;
 use terminal_lyrics::render::{self, Case, Screen, Theme, font};
 
 /// The terminal the frames are laid out in. Only the inked area is kept.
@@ -111,8 +112,9 @@ fn ink(text: &str, reveal: usize, case: Case) -> Result<Grid> {
     let cased = case.apply(text);
     let screen = Screen::Lyric {
         text: &cased,
-        highlight: 0,
+        sung: None,
         reveal,
+        style: LineStyle::Highlight,
         second: None,
     };
     let rendered = render::render(

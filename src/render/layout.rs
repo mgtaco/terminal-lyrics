@@ -6,7 +6,7 @@ use unicode_script::{Script, UnicodeScript};
 use super::font::{Font, Glyph};
 
 /// One rendered character: rows of art plus where it came from in the source
-/// line, which is what lets the sweep highlight partial words.
+/// line, which is what lets a style or a reveal stop partway through a line.
 #[derive(Debug, Clone)]
 pub struct Cell {
     pub rows: Vec<String>,
@@ -343,8 +343,7 @@ pub fn layout_fitting(
         }
         last = Some((l, font));
     }
-    // Even the smallest font overflows: show it anyway, scrolled to the sweep,
-    // which the caller handles. Still no truncation.
+    // Even the smallest font overflows: show it anyway. Still no truncation.
     last.unwrap_or_else(|| (Layout::default(), super::font::mini()))
 }
 

@@ -17,6 +17,7 @@ use unicode_width::UnicodeWidthStr;
 
 use self::font::Font;
 use self::layout::Layout;
+use crate::config::LineStyle;
 
 /// Blank rows between wrapped lines of block art.
 pub const LINE_GAP: usize = 1;
@@ -52,8 +53,8 @@ impl Default for Theme {
 }
 
 impl Theme {
-    /// Repaints `unsung`, not `sung`: the sweep is off by default, so `sung` is
-    /// rarely drawn and an accent there would change nothing on screen.
+    /// Repaints `unsung`, not `sung`: only the highlight style on whole lines
+    /// draws `sung`, so an accent there would change nothing by default.
     pub fn with_accent(accent: Option<[u8; 3]>) -> Self {
         match accent {
             None => Self::default(),
@@ -105,22 +106,23 @@ pub struct SecondVoice<'a> {
     /// A background vocal: dimmed, and drawn a size smaller than the line it
     /// sits over. The other half of a duet is neither — it is a co-equal voice.
     pub background: bool,
-    /// As for [`Screen::Lyric`]. A background vocal is never swept, so only
-    /// `reveal` applies to it.
-    pub highlight: usize,
+    /// As for [`Screen::Lyric`]. A background vocal takes only the reveal
+    /// style; it is never highlighted or brightened.
+    pub sung: Option<usize>,
     pub reveal: usize,
 }
 
 /// What the screen should show right now.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Screen<'a> {
-    /// `highlight` is how far the sweep has got; `reveal` is how much is inked.
-    /// A syllable-timed word is laid out whole and its unreached part held
-    /// blank.
+    /// `sung` is how far the words have got, marked in `style`; `None` draws
+    /// the text plain. `reveal` is how much is inked at all: a syllable-timed
+    /// word is laid out whole and its unreached part held blank.
     Lyric {
         text: &'a str,
-        highlight: usize,
+        sung: Option<usize>,
         reveal: usize,
+        style: LineStyle,
         /// Drawn above `text`.
         second: Option<SecondVoice<'a>>,
     },
@@ -148,8 +150,9 @@ pub fn render(
     match screen {
         Screen::Lyric {
             text,
-            highlight,
+            sung,
             reveal,
+            style,
             second,
         } => {
             // A line that is nothing but a background vocal has no main text,
@@ -160,34 +163,18 @@ pub fn render(
             let (main, second) = fit_voices(text, *second, font, width, height);
             let mut rows: Vec<Line<'static>> = Vec::new();
             if let Some(s) = &second {
-                // Dimmed and flat for a background vocal; a duet partner is
-                // drawn exactly as the line is, so the two read as equals.
-                let style = match s.background {
-                    true => RowStyle::Flat {
-                        style: theme.dim,
-                        reveal: s.reveal,
-                    },
-                    false => RowStyle::Sweep {
-                        highlight: s.highlight,
-                        reveal: s.reveal,
-                    },
-                };
-                rows.extend(block_rows(&s.fitted.layout, style, width, theme));
+                // A duet partner is drawn exactly as the line is, so the two
+                // read as equals.
+                let ink = Ink::new(*style, s.sung, s.reveal, s.background, theme);
+                rows.extend(block_rows(&s.fitted.layout, &ink, width));
                 if !main.layout.is_empty() {
                     let gap = voice_gap(&s.fitted.layout, s.background, &main.layout);
                     rows.extend(std::iter::repeat_n(Line::default(), gap));
                 }
             }
             let above_main = rows.len();
-            rows.extend(block_rows(
-                &main.layout,
-                RowStyle::Sweep {
-                    highlight: *highlight,
-                    reveal: *reveal,
-                },
-                width,
-                theme,
-            ));
+            let ink = Ink::new(*style, *sung, *reveal, false, theme);
+            rows.extend(block_rows(&main.layout, &ink, width));
             // Centring ignores the rows an accent or a descender added, so the
             // capitals stay put from one word to the next.
             let main_overhang = (
@@ -314,14 +301,55 @@ fn waiting(
     vertically_centre(rows, height, (0, 0))
 }
 
-/// How a run of glyph art is coloured.
-enum RowStyle {
-    /// A lead voice, the line or a duet partner: swept characters bold in
-    /// `sung`, the rest in `unsung`, and only the first `reveal` inked at all.
-    Sweep { highlight: usize, reveal: usize },
-    /// A background vocal: one style, never bold, and only the first `reveal`
-    /// inked.
-    Flat { style: Style, reveal: usize },
+/// How one voice is inked: only its first `reveal` characters at all, the
+/// first `sung` of those in `sung_style` and the rest in `rest`.
+struct Ink {
+    reveal: usize,
+    sung: usize,
+    sung_style: Style,
+    rest: Style,
+}
+
+impl Ink {
+    fn new(
+        style: LineStyle,
+        sung: Option<usize>,
+        reveal: usize,
+        background: bool,
+        theme: Theme,
+    ) -> Ink {
+        let plain = match background {
+            true => theme.dim,
+            false => Style::default().fg(theme.unsung),
+        };
+        let ink = Ink {
+            reveal,
+            sung: 0,
+            sung_style: plain,
+            rest: plain,
+        };
+        let Some(sung) = sung else {
+            return ink;
+        };
+        match style {
+            LineStyle::Reveal => Ink {
+                reveal: reveal.min(sung),
+                ..ink
+            },
+            _ if background => ink,
+            LineStyle::Highlight => Ink {
+                sung,
+                sung_style: Style::default().fg(theme.sung).add_modifier(Modifier::BOLD),
+                ..ink
+            },
+            LineStyle::Brighten => Ink {
+                sung,
+                rest: theme.dim,
+                ..ink
+            },
+            LineStyle::Plain => ink,
+        }
+    }
 }
 
 /// One voice laid out at the size it will be drawn.
@@ -334,7 +362,7 @@ struct Fitted {
 struct FittedSecond {
     fitted: Fitted,
     background: bool,
-    highlight: usize,
+    sung: Option<usize>,
     reveal: usize,
 }
 
@@ -377,7 +405,7 @@ fn fit_voices(
                         font: second_font,
                     },
                     background: second.background,
-                    highlight: second.highlight,
+                    sung: second.sung,
                     reveal: second.reveal,
                 }),
             );
@@ -399,7 +427,7 @@ fn voice_gap(second: &Layout, background: bool, main: &Layout) -> usize {
 
 /// Rows of glyph art for one voice, centred horizontally but not vertically —
 /// the two voices are centred together, as one block.
-fn block_rows(layout: &Layout, style: RowStyle, width: usize, theme: Theme) -> Vec<Line<'static>> {
+fn block_rows(layout: &Layout, ink: &Ink, width: usize) -> Vec<Line<'static>> {
     let mut rows: Vec<Line<'static>> = Vec::new();
 
     for (i, vline) in layout.lines.iter().enumerate() {
@@ -419,19 +447,12 @@ fn block_rows(layout: &Layout, style: RowStyle, width: usize, theme: Theme) -> V
                     spans.push(Span::raw(" ".repeat(layout.tracking)));
                 }
                 let art = cell.rows.get(row).cloned().unwrap_or_default();
-                let (reached, style) = match style {
-                    RowStyle::Sweep { highlight, reveal } => (
-                        cell.src < reveal,
-                        if cell.src < highlight {
-                            Style::default().fg(theme.sung).add_modifier(Modifier::BOLD)
-                        } else {
-                            Style::default().fg(theme.unsung)
-                        },
-                    ),
-                    RowStyle::Flat { style, reveal } => (cell.src < reveal, style),
+                let style = match cell.src < ink.sung {
+                    true => ink.sung_style,
+                    false => ink.rest,
                 };
                 // Not reached yet: hold the space, draw nothing in it.
-                let art = match reached {
+                let art = match cell.src < ink.reveal {
                     true => pad_to(&art, cell.width),
                     false => " ".repeat(cell.width),
                 };

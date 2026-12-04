@@ -108,7 +108,7 @@ lyrics
 | `f` | cycle font: block → compact → mini |
 | `c` | switch between capitals and lowercase |
 | `w` | one word at a time, or whole lines |
-| `h` | cycle the highlight: never → auto → always |
+| `h` | cycle the line style: highlight → reveal → brighten → plain |
 | `v` | [cava](https://github.com/karlstav/cava)'s spectrum bars under the lyrics, on or off |
 | `s` | hide or show the lyrics source in the bottom-left corner |
 | `t` | hide or show the song's name in the bottom-right corner |
@@ -124,7 +124,7 @@ Handy flags (`lyrics --help` lists them all):
 | `--font compact` | smaller letters: `block`, `compact` or `mini` |
 | `--case lower` | lowercase letters instead of capitals |
 | `--whole-lines` | always show the full phrase, never word by word |
-| `--sweep` | highlight the sung part of whatever is on screen |
+| `--line-style reveal` | how whole lines show the words being sung: `highlight`, `reveal`, `brighten` or `plain` |
 | `--single-voice` | one line at a time, even when two people are singing |
 | `--lrc-dir ~/lyrics` | prefer your own `Artist - Title.lrc` files |
 | `--no-network` | use only those files and the cache |
@@ -188,7 +188,7 @@ lyrics --color-source 'fixed:#8a2be2'  # one literal colour
 lyrics --color-source file:PATH        # any palette in pywal's JSON shape
 ```
 
-That only repaints the lyrics (background vocals and status lines included); the sweep highlight stays a palette colour. If the palette cannot be read it will fall back to the terminal, and `lyrics status` will say so.
+That only repaints the lyrics (background vocals and status lines included); the highlight stays a palette colour. If the palette cannot be read it will fall back to the terminal, and `lyrics status` will say so.
 
 Background vocals use the terminal's faint attribute, which holds up on translucent and blurred backgrounds. If yours draws it too weak, too strong or not at all, set `dim_color = "#rrggbb"` (or `--dim-color`).
 
@@ -267,15 +267,20 @@ A track with no album is taken for a video, like YouTube in a browser, which han
 
 Lyrics with per-word timestamps are shown one word at a time, and line-level lyrics are shown whole. That is decided per line, so a file with word tags on only some lines still works. A long word timed in pieces builds up in place instead of flashing one syllable at a time.
 
-### Highlight
+### Line styles
 
-`--sweep` lights up the sung part of whatever is on screen: the current word in word-by-word mode, the whole phrase otherwise. For line-level lyrics it is estimated from character counts, and `lyrics status` will say so. It is display-only and never written to disk.
+With whole lines (`w`, or `--whole-lines`), word-timed lyrics show how far into the line you are, a whole word at a time. `h` or `--line-style` picks how:
 
-`auto`, the default, only sweeps when it has word timings to place it and a whole line to place it on. So it stays off in word-by-word mode, where one word at a time already shows where you are. `--sweep` turns it on anyway and sweeps the syllables of the word on screen.
+* `highlight`, the default: sung words light up in the highlight colour
+* `reveal`: words pop in one at a time as they're sung
+* `brighten`: the line starts faint and each word lights up as it's sung
+* `plain`: nothing, just the line
+
+A word counts as sung from its first syllable. Line-level lyrics have nothing to step on, so they're always plain, and word-by-word mode doesn't need a style since the word on screen is the one being sung.
 
 ### Two voices
 
-When two people sing at once, both go on screen. A backing vocal (the `(ooh ooh)` behind the line) sits above it, faint and a size smaller, and steps through its own words but never gets the highlight. The other half of a duet is drawn full size: in word-by-word mode both voices show their own word side by side, and the sweep runs across both. If the partner has no word timings, both are shown as whole phrases.
+When two people sing at once, both go on screen. A backing vocal (the `(ooh ooh)` behind the line) sits above it, faint and a size smaller, and steps through its own words, but of the line styles it only takes `reveal`. The other half of a duet is drawn full size: in word-by-word mode both voices show their own word side by side, and with whole lines it gets the same style as the line. If the partner has no word timings, both are shown as whole phrases.
 
 Lines that just overlap a bit are not a duet. Across 39 files from the AMLL database the median overlap between one line and the next is a quarter of a second, which is just one phrase running into the next. So a duet has to overlap for a full second and for half of the shorter phrase. Backing vocals skip that test, since the source marks them.
 

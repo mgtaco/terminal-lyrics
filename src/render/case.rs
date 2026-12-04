@@ -1,5 +1,5 @@
-//! Every mapping is one character to one: the sweep counts characters, so a `ß`
-//! that became `SS` would put every later highlight one letter out.
+//! Every mapping is one character to one: the highlight counts characters, so
+//! a `ß` that became `SS` would put every later highlight one letter out.
 
 use serde::Deserialize;
 use unicode_normalization::char::{compose, decompose_canonical};
