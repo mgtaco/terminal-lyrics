@@ -171,6 +171,15 @@ impl std::str::FromStr for LineStyle {
     }
 }
 
+/// What can be drawn in the dimmed colour instead of the lyric colour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Dimmed {
+    Visualizer,
+    StatusBar,
+    BackgroundVocals,
+}
+
 /// The settings the rest of the program reads. No `Option`s here: by this point
 /// every value has been decided.
 #[derive(Debug, Clone, PartialEq)]
@@ -187,9 +196,10 @@ pub struct Config {
     pub line_style: LineStyle,
     /// Where the accent colour comes from. `Terminal` leaves the palette alone.
     pub color_source: ColorSource,
-    /// A literal colour for background vocals and the status lines. `None`
-    /// draws them as the lyric colour with the terminal's faint attribute.
+    /// A literal colour for whatever `dimmed` names. `None` draws it as the
+    /// lyric colour with the terminal's faint attribute.
     pub dim_color: Option<[u8; 3]>,
+    pub dimmed: Vec<Dimmed>,
     /// Show one word at a time when the lyrics carry real word timings, or
     /// whole lines drawn in `line_style`. Line-level sources are always whole.
     pub word_by_word: bool,
@@ -230,6 +240,7 @@ impl Default for Config {
             line_style: LineStyle::Highlight,
             color_source: ColorSource::Terminal,
             dim_color: None,
+            dimmed: vec![Dimmed::Visualizer, Dimmed::StatusBar],
             word_by_word: true,
             overlapping_voices: true,
             visualizer: false,
@@ -258,6 +269,7 @@ pub struct ConfigFile {
     pub color_source: Option<ColorSource>,
     #[serde(default, deserialize_with = "deserialize_hex")]
     pub dim_color: Option<[u8; 3]>,
+    pub dimmed: Option<Vec<Dimmed>>,
     pub word_by_word: Option<bool>,
     pub overlapping_voices: Option<bool>,
     pub visualizer: Option<bool>,
@@ -317,6 +329,7 @@ impl Config {
                 .or(file.color_source)
                 .unwrap_or(d.color_source),
             dim_color: cli.dim_color.or(file.dim_color).or(d.dim_color),
+            dimmed: file.dimmed.unwrap_or(d.dimmed),
             word_by_word: cli
                 .word_by_word_choice()
                 .or(file.word_by_word)

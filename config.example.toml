@@ -57,16 +57,16 @@ providers = ["lrcred", "betterlyrics", "unison", "lyricsplus", "netease", "deeze
 word_by_word = true
 
 # When two voices are singing at once, show both, stacked. A background vocal
-# is drawn above the line, faint and a size smaller; the other half of a duet
-# is drawn full size, because it is a voice and not an echo. Set false to show
-# one line at a time, whichever came in most recently.
+# is drawn above the line, a size smaller; the other half of a duet is drawn
+# full size, because it is a voice and not an echo. Set false to show one line
+# at a time, whichever came in most recently.
 overlapping_voices = true
 
 # Where the accent colour comes from. The default paints nothing itself: the
 # display is drawn in your terminal's own palette entries, so it already follows
 # whatever colour scheme the terminal is set to. Naming a source here repaints
-# the lyric text, background vocals and status lines (the same colour, drawn
-# faint) and nothing else: the highlight stays a terminal palette colour.
+# the lyrics, the visualizer and the status bar (the last two drawn faint) and
+# nothing else: the highlight stays a terminal palette colour.
 #
 #   terminal        the terminal's palette, untouched (default)
 #   pywal           ~/.cache/wal/colors.json, as written by pywal
@@ -78,15 +78,22 @@ overlapping_voices = true
 # error, because that is a typo rather than a missing file.
 color_source = "terminal"
 
-# Background vocals and the status lines are the lyric colour with the
-# terminal's faint attribute, which stays readable on translucent and blurred
-# backgrounds. If your terminal draws faint too weak, too strong or not at all,
-# name a colour for them here instead.
+# Which parts are dimmed: drawn in the lyric colour with the terminal's faint
+# attribute, which stays readable on translucent and blurred backgrounds.
+#   "visualizer"         cava's bars
+#   "status_bar"         the source and song name along the bottom
+#   "background_vocals"  backing vocals, which then take only the "reveal"
+#                        line style; left out, they are drawn just like the
+#                        line, a size smaller
+dimmed = ["visualizer", "status_bar"]
+
+# If your terminal draws faint too weak, too strong or not at all, name a
+# colour for the dimmed parts here instead.
 # dim_color = "#9a9cae"
 
-# How whole lines (word_by_word = false) show the words being sung, a whole
-# word at a time. Only lyrics with real per-word timings get one; line-level
-# lyrics are always plain. The `h` key cycles through them.
+# How whole lines (word_by_word = false) show the words being sung, one word
+# (or timed syllable) at a time. Only lyrics with real per-word timings get
+# one; line-level lyrics are always plain. The `h` key cycles through them.
 #   "highlight" — sung words in the highlight colour (default)
 #   "reveal"    — words appear one at a time as they are sung
 #   "brighten"  — the line starts faint and each word lights up as it is sung

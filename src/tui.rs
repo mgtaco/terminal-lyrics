@@ -16,7 +16,7 @@ use ratatui::widgets::Paragraph;
 use tokio::sync::mpsc;
 
 use crate::cava::{self, Cava};
-use crate::config::Config;
+use crate::config::{Config, Dimmed};
 use crate::lyrics::{Engine, Outcome, Source};
 use crate::offsets::Offsets;
 use crate::player::{Link, PlayerEvent, PlayerHandle, Session, Track, pick_reconnect};
@@ -24,7 +24,7 @@ use crate::prefs::Prefs;
 use crate::render::font::{self, Font};
 use crate::render::{HelpRow, Screen, SecondVoice, Theme, bars, title};
 use crate::sync::{Change, SyncEngine};
-use crate::timeline::{Position, Timeline};
+use crate::timeline::Timeline;
 use crate::update;
 
 /// What the lyric area is showing.
@@ -102,7 +102,8 @@ impl App {
         // Read once: the draw loop should not touch the filesystem.
         let theme = Theme::with_accent(cfg.color_source.accent())
             .on_console(console)
-            .with_dim(cfg.dim_color);
+            .with_dim(cfg.dim_color)
+            .with_dim_backing(cfg.dimmed.contains(&Dimmed::BackgroundVocals));
         let engine = SyncEngine::new(
             cfg.offset_ms,
             Duration::from_millis(cfg.resync_threshold_ms),
@@ -240,6 +241,13 @@ impl App {
         (early || self.engine.track().is_none())
             && !self.help
             && self.cfg.help_opened < KEY_HINT_USES
+    }
+
+    fn dim_if(&self, element: Dimmed) -> Style {
+        match self.cfg.dimmed.contains(&element) {
+            true => self.theme.dim,
+            false => self.theme.lit(),
+        }
     }
 
     fn note(&mut self, msg: impl Into<String>) {
@@ -495,99 +503,111 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
                     elapsed: pos - start,
                     total: end - start,
                 },
-                None => match timeline.locate(pos) {
-                    Position::Line { index } => {
-                        if let Some(line) = timeline.line(index) {
-                            // The parser always works out the second voice; this
-                            // only decides whether we ask.
-                            let mut voice = None;
-                            if app.cfg.overlapping_voices
-                                && let Some(s) = timeline.secondary(index, pos)
-                                && !s.text.trim().is_empty()
-                            {
-                                second_text = s.text.clone();
-                                second_background = s.background;
-                                second_reveal = s.text.chars().count();
-                                voice = Some(s);
-                            }
-                            let partner = voice.filter(|s| !s.background);
+                None => {
+                    let placed = match app.cfg.overlapping_voices {
+                        true => timeline.placed(pos),
+                        false => timeline.line_up(pos).map(|index| (index, true)),
+                    };
+                    match placed {
+                        Some((index, inked)) => {
+                            if let Some(line) = timeline.line(index) {
+                                // The parser always works out the second voice; this
+                                // only decides whether we ask.
+                                let mut voice = None;
+                                if app.cfg.overlapping_voices
+                                    && let Some(s) = timeline.secondary(pos)
+                                    && !s.text.trim().is_empty()
+                                {
+                                    second_text = s.text.clone();
+                                    second_background = s.background;
+                                    second_reveal = s.text.chars().count();
+                                    voice = Some(s);
+                                }
+                                let partner = voice.filter(|s| !s.background);
 
-                            // Word by word is decided per line: a source can tag
-                            // some lines and not others. A duet partner without
-                            // timings keeps both phrases whole, since one word
-                            // stacked under a whole phrase reads as a mistake.
-                            let split = app.cfg.word_by_word
-                                && !line.words.is_empty()
-                                && partner.is_none_or(|p| !p.words.is_empty());
+                                // Word by word is decided per line: a source can tag
+                                // some lines and not others. A duet partner without
+                                // timings keeps both phrases whole, since one word
+                                // stacked under a whole phrase reads as a mistake.
+                                let split = app.cfg.word_by_word
+                                    && !line.words.is_empty()
+                                    && partner.is_none_or(|p| !p.words.is_empty());
 
-                            // The second voice gets the line's split, or its style;
-                            // a voice without word timings is drawn whole and plain.
-                            if voice.is_some_and(|s| !s.words.is_empty()) {
+                                // The second voice gets the line's split, or its style;
+                                // a voice without word timings is drawn whole and plain.
+                                if voice.is_some_and(|s| !s.words.is_empty()) {
+                                    match split {
+                                        true => match timeline.second_active_word(pos) {
+                                            Some(word) => {
+                                                second_reveal = word.revealed();
+                                                second_text = second_text
+                                                    .chars()
+                                                    .skip(word.range.start)
+                                                    .take(word.range.len())
+                                                    .collect();
+                                            }
+                                            None => second_text.clear(),
+                                        },
+                                        false => {
+                                            second_sung = Some(timeline.second_sung_chars(pos));
+                                        }
+                                    }
+                                }
+
                                 match split {
-                                    true => match timeline.second_active_word(index, pos) {
-                                        Some(word) => {
-                                            second_reveal = word.revealed();
-                                            second_text = second_text
+                                    // The whole word goes to the renderer, so it is
+                                    // laid out at its final size and does not crawl
+                                    // sideways as its syllables fill in.
+                                    true => {
+                                        // Before the first word it is laid out uninked:
+                                        // the screen holds rather than flash the whole
+                                        // line, and a voice above keeps its place.
+                                        let word = timeline.active_word(index, pos);
+                                        reveal = word.as_ref().map_or(0, |w| w.revealed());
+                                        if let Some(range) =
+                                            word.map(|w| w.range).or_else(|| line.word_bounds(0))
+                                        {
+                                            line_text = line
+                                                .text
                                                 .chars()
-                                                .skip(word.range.start)
-                                                .take(word.range.len())
+                                                .skip(range.start)
+                                                .take(range.len())
                                                 .collect();
                                         }
-                                        None => second_text.clear(),
-                                    },
+                                    }
                                     false => {
-                                        second_sung = Some(timeline.second_sung_chars(index, pos));
+                                        line_text = line.text.clone();
+                                        reveal = line.char_len();
+                                        if !line.words.is_empty() {
+                                            sung = Some(timeline.sung_chars(index, pos));
+                                        }
                                     }
                                 }
                             }
-
-                            match split {
-                                // The whole word goes to the renderer, so it is
-                                // laid out at its final size and does not crawl
-                                // sideways as its syllables fill in.
-                                true => {
-                                    // The line has started but its first word has
-                                    // not: hold the screen rather than flash the
-                                    // whole line for a frame.
-                                    if let Some(word) = timeline.active_word(index, pos) {
-                                        reveal = word.revealed();
-                                        line_text = line
-                                            .text
-                                            .chars()
-                                            .skip(word.range.start)
-                                            .take(word.range.len())
-                                            .collect();
-                                    }
-                                }
-                                false => {
-                                    line_text = line.text.clone();
-                                    reveal = line.char_len();
-                                    if !line.words.is_empty() {
-                                        sung = Some(timeline.sung_chars(index, pos));
-                                    }
-                                }
+                            if !inked {
+                                reveal = 0;
+                            }
+                            // Recased here rather than in the renderer: the mapping is
+                            // one character for one, so the offsets above still hold.
+                            line_text = app.cfg.case.apply(&line_text);
+                            second_text = app.cfg.case.apply(&second_text);
+                            Screen::Lyric {
+                                text: &line_text,
+                                sung,
+                                reveal,
+                                style: app.cfg.line_style,
+                                second: (!second_text.is_empty()).then_some(SecondVoice {
+                                    text: &second_text,
+                                    background: second_background,
+                                    sung: second_sung,
+                                    reveal: second_reveal,
+                                }),
                             }
                         }
-                        // Recased here rather than in the renderer: the mapping is
-                        // one character for one, so the offsets above still hold.
-                        line_text = app.cfg.case.apply(&line_text);
-                        second_text = app.cfg.case.apply(&second_text);
-                        Screen::Lyric {
-                            text: &line_text,
-                            sung,
-                            reveal,
-                            style: app.cfg.line_style,
-                            second: (!second_text.is_empty()).then_some(SecondVoice {
-                                text: &second_text,
-                                background: second_background,
-                                sung: second_sung,
-                                reveal: second_reveal,
-                            }),
-                        }
+                        // The song's name is in the corner already.
+                        None => Screen::Idle { message: "" },
                     }
-                    // The song's name is in the corner already.
-                    Position::Intro { .. } | Position::Outro => Screen::Idle { message: "" },
-                },
+                }
             },
         };
 
@@ -623,7 +643,7 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
                     cava::MAX_LEVEL,
                     usize::from(rows),
                     usize::from(area.width),
-                    app.theme.dim,
+                    app.dim_if(Dimmed::Visualizer),
                     app.console,
                 );
                 frame.render_widget(Paragraph::new(text), strip);
@@ -647,7 +667,10 @@ fn draw(terminal: &mut DefaultTerminal, app: &App, cava: Option<&Cava>) -> Resul
                 width: area.width,
                 height: 1,
             };
-            frame.render_widget(Paragraph::new(status).style(app.theme.dim), strip);
+            frame.render_widget(
+                Paragraph::new(status).style(app.dim_if(Dimmed::StatusBar)),
+                strip,
+            );
         }
     })?;
     Ok(())

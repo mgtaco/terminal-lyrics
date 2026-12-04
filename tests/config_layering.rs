@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use clap::Parser;
 use terminal_lyrics::cli::Cli;
-use terminal_lyrics::config::{ColorSource, Config, ConfigFile, LineStyle};
+use terminal_lyrics::config::{ColorSource, Config, ConfigFile, Dimmed, LineStyle};
 use terminal_lyrics::lyrics::Provider;
 use terminal_lyrics::render::Case;
 
@@ -30,6 +30,7 @@ network = false
 line_style = "brighten"
 color_source = "fixed:#ff6600"
 dim_color = "#8888aa"
+dimmed = ["background_vocals"]
 word_by_word = false
 overlapping_voices = false
 visualizer = true
@@ -48,6 +49,11 @@ fn defaults_apply_with_no_file_and_no_flags() {
     assert_eq!(cfg.offset_ms, 0);
     assert!(cfg.network);
     assert_eq!(cfg.line_style, LineStyle::Highlight);
+    assert_eq!(
+        cfg.dimmed,
+        [Dimmed::Visualizer, Dimmed::StatusBar],
+        "background vocals are as bright as the line"
+    );
     assert_eq!(
         cfg.color_source,
         ColorSource::Terminal,
@@ -81,6 +87,7 @@ fn file_overrides_every_default() {
     assert_eq!(cfg.line_style, LineStyle::Brighten);
     assert_eq!(cfg.color_source, ColorSource::Fixed([0xff, 0x66, 0x00]));
     assert_eq!(cfg.dim_color, Some([0x88, 0x88, 0xaa]));
+    assert_eq!(cfg.dimmed, [Dimmed::BackgroundVocals]);
     assert!(!cfg.word_by_word);
     assert!(!cfg.overlapping_voices);
     assert!(cfg.visualizer);
@@ -95,6 +102,7 @@ fn file_overrides_every_default() {
     assert_ne!(cfg.line_style, d.line_style);
     assert_ne!(cfg.color_source, d.color_source);
     assert_ne!(cfg.dim_color, d.dim_color);
+    assert_ne!(cfg.dimmed, d.dimmed);
     assert_ne!(cfg.word_by_word, d.word_by_word);
     assert_ne!(cfg.overlapping_voices, d.overlapping_voices);
     assert_ne!(cfg.visualizer, d.visualizer);
@@ -261,6 +269,12 @@ fn the_h_key_cycles_through_every_line_style() {
     for style in &seen {
         assert_eq!(style.label().parse(), Ok(*style));
     }
+}
+
+#[test]
+fn nothing_or_an_unknown_element_can_be_dimmed() {
+    assert!(resolve("dimmed = []", &[]).dimmed.is_empty());
+    assert!(ConfigFile::parse(r#"dimmed = ["lyrics"]"#).is_err());
 }
 
 #[test]

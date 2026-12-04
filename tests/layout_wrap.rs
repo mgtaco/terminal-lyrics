@@ -170,8 +170,8 @@ fn the_highlight_splits_the_line_at_the_right_character() {
 }
 
 /// Every inked character in plain text, with the style it was drawn in.
-fn cells(screen: &Screen<'_>) -> Vec<(char, Style)> {
-    render(screen, &font::mini(), 20, 10, Theme::default())
+fn cells(screen: &Screen<'_>, theme: Theme) -> Vec<(char, Style)> {
+    render(screen, &font::mini(), 20, 10, theme)
         .lines
         .iter()
         .flat_map(|l| l.spans.iter())
@@ -185,13 +185,16 @@ fn cells(screen: &Screen<'_>) -> Vec<(char, Style)> {
 }
 
 fn line_in(style: LineStyle, sung: Option<usize>) -> Vec<(char, Style)> {
-    cells(&Screen::Lyric {
-        text: "abcdef",
-        sung,
-        reveal: 6,
-        style,
-        second: None,
-    })
+    cells(
+        &Screen::Lyric {
+            text: "abcdef",
+            sung,
+            reveal: 6,
+            style,
+            second: None,
+        },
+        Theme::default(),
+    )
 }
 
 #[test]
@@ -229,30 +232,50 @@ fn nothing_is_marked_without_word_timings() {
     }
 }
 
-#[test]
-fn a_background_vocal_takes_only_the_reveal_style() {
-    let dim = Theme::default().dim;
-    let backing = |style| {
-        cells(&Screen::Lyric {
-            text: "abc",
-            sung: Some(3),
+/// The backing vocal's characters, `xyz` over a line `abc` sung to `a`.
+fn backing_in(style: LineStyle, theme: Theme) -> Vec<(char, Style)> {
+    let screen = Screen::Lyric {
+        text: "abc",
+        sung: Some(3),
+        reveal: 3,
+        style,
+        second: Some(SecondVoice {
+            text: "xyz",
+            background: true,
+            sung: Some(1),
             reveal: 3,
-            style,
-            second: Some(SecondVoice {
-                text: "xyz",
-                background: true,
-                sung: Some(1),
-                reveal: 3,
-            }),
-        })
+        }),
+    };
+    cells(&screen, theme)
         .into_iter()
         .filter(|(c, _)| "xyz".contains(*c))
-        .collect::<Vec<_>>()
-    };
-    assert_eq!(backing(LineStyle::Reveal), [('x', dim)]);
+        .collect()
+}
+
+#[test]
+fn a_background_vocal_takes_the_line_style_like_the_line() {
+    let theme = Theme::default();
+    let lit = theme.lit();
+    let bold = Style::default().fg(theme.sung).add_modifier(Modifier::BOLD);
+    assert_eq!(
+        backing_in(LineStyle::Highlight, theme),
+        [('x', bold), ('y', lit), ('z', lit)]
+    );
+    assert_eq!(
+        backing_in(LineStyle::Brighten, theme),
+        [('x', lit), ('y', theme.dim), ('z', theme.dim)]
+    );
+    assert_eq!(backing_in(LineStyle::Reveal, theme), [('x', lit)]);
+}
+
+#[test]
+fn a_dimmed_background_vocal_takes_only_the_reveal_style() {
+    let theme = dim_backing();
+    let dim = theme.dim;
+    assert_eq!(backing_in(LineStyle::Reveal, theme), [('x', dim)]);
     for style in [LineStyle::Highlight, LineStyle::Brighten, LineStyle::Plain] {
         assert_eq!(
-            backing(style),
+            backing_in(style, theme),
             [('x', dim), ('y', dim), ('z', dim)],
             "{style:?}"
         );
@@ -261,19 +284,22 @@ fn a_background_vocal_takes_only_the_reveal_style() {
 
 #[test]
 fn a_duet_partner_without_word_timings_is_drawn_whole() {
-    let lit = Style::default().fg(Theme::default().unsung);
-    let drawn = cells(&Screen::Lyric {
-        text: "abc",
-        sung: Some(1),
-        reveal: 3,
-        style: LineStyle::Reveal,
-        second: Some(SecondVoice {
-            text: "xyz",
-            background: false,
-            sung: None,
+    let lit = Theme::default().lit();
+    let drawn = cells(
+        &Screen::Lyric {
+            text: "abc",
+            sung: Some(1),
             reveal: 3,
-        }),
-    });
+            style: LineStyle::Reveal,
+            second: Some(SecondVoice {
+                text: "xyz",
+                background: false,
+                sung: None,
+                reveal: 3,
+            }),
+        },
+        Theme::default(),
+    );
     assert_eq!(drawn, [('x', lit), ('y', lit), ('z', lit), ('a', lit)]);
 }
 
@@ -399,6 +425,10 @@ fn drawn_in(styles: &[Style], colour: Color) -> bool {
         .any(|s| s.fg == Some(colour) && !s.add_modifier.contains(Modifier::DIM))
 }
 
+fn dim_backing() -> Theme {
+    Theme::default().with_dim_backing(true)
+}
+
 fn lyric<'a>(text: &'a str, second: Option<SecondVoice<'a>>) -> Screen<'a> {
     Screen::Lyric {
         text,
@@ -425,16 +455,16 @@ fn the_second_voice_is_drawn_above_the_main_line() {
         &f,
         80,
         24,
-        Theme::default(),
+        dim_backing(),
     );
     let rows = inked(&out);
     let first_dim = rows
         .iter()
-        .position(|(_, c)| c.contains(&Theme::default().dim))
+        .position(|(_, c)| c.contains(&dim_backing().dim))
         .expect("the backing vocal is on screen");
     let first_lit = rows
         .iter()
-        .position(|(_, c)| drawn_in(c, Theme::default().unsung))
+        .position(|(_, c)| drawn_in(c, dim_backing().unsung))
         .expect("the line is on screen");
     assert!(
         first_dim < first_lit,
@@ -446,10 +476,10 @@ fn the_second_voice_is_drawn_above_the_main_line() {
 fn a_background_voice_leaves_the_line_where_it_would_be_alone() {
     let f = font::block();
     let lit_rows = |second| {
-        let out = render(&lyric("LOVE", second), &f, 80, 24, Theme::default());
+        let out = render(&lyric("LOVE", second), &f, 80, 24, dim_backing());
         inked(&out)
             .into_iter()
-            .filter(|(_, c)| drawn_in(c, Theme::default().unsung))
+            .filter(|(_, c)| drawn_in(c, dim_backing().unsung))
             .map(|(i, _)| i)
             .collect::<Vec<_>>()
     };
@@ -460,6 +490,39 @@ fn a_background_voice_leaves_the_line_where_it_would_be_alone() {
         reveal: usize::MAX,
     }));
     assert_eq!(backed, lit_rows(None));
+}
+
+#[test]
+fn a_background_voice_keeps_its_place_once_the_line_is_not_inked() {
+    let theme = dim_backing();
+    let backing_rows = |reveal| {
+        let out = render(
+            &Screen::Lyric {
+                text: "LOVE",
+                sung: None,
+                reveal,
+                style: LineStyle::Highlight,
+                second: Some(SecondVoice {
+                    text: "OOH",
+                    background: true,
+                    sung: None,
+                    reveal: usize::MAX,
+                }),
+            },
+            &font::block(),
+            80,
+            24,
+            theme,
+        );
+        inked(&out)
+            .into_iter()
+            .filter(|(_, c)| c.contains(&theme.dim))
+            .map(|(i, _)| i)
+            .collect::<Vec<_>>()
+    };
+    let over_the_line = backing_rows(4);
+    assert!(!over_the_line.is_empty());
+    assert_eq!(backing_rows(0), over_the_line);
 }
 
 #[test]
@@ -480,11 +543,11 @@ fn a_background_voice_stays_put_when_either_voice_brings_an_accent_or_a_descende
             &f,
             80,
             24,
-            Theme::default(),
+            dim_backing(),
         );
         inked(&out)
             .into_iter()
-            .find(|(_, c)| c.contains(&Theme::default().dim))
+            .find(|(_, c)| c.contains(&dim_backing().dim))
             .map(|(i, _)| i)
             .expect("the backing vocal is on screen")
     };
@@ -499,7 +562,7 @@ fn a_background_voice_stays_put_when_either_voice_brings_an_accent_or_a_descende
 
 #[test]
 fn a_background_voice_is_dimmed_and_a_size_smaller() {
-    let theme = Theme::default();
+    let theme = dim_backing();
     let out = render(
         &lyric(
             "LOVE",
@@ -527,7 +590,7 @@ fn a_background_voice_is_dimmed_and_a_size_smaller() {
 
 #[test]
 fn a_duet_partner_is_highlighted_and_revealed_like_the_line() {
-    let theme = Theme::default();
+    let theme = dim_backing();
     let screen = |background| {
         render(
             &lyric(
@@ -608,7 +671,7 @@ fn a_duet_partner_is_full_size_and_lit() {
 
 #[test]
 fn both_voices_step_down_together_before_either_is_dropped() {
-    let theme = Theme::default();
+    let theme = dim_backing();
     // Block (5) + gap (1) + compact (3) needs nine rows. In eight, both step
     // down rather than the second voice being dropped.
     let out = render(
@@ -645,7 +708,7 @@ fn both_voices_step_down_together_before_either_is_dropped() {
 fn the_main_line_keeps_its_solo_size_when_the_second_voice_is_dropped() {
     // Never shrink the lyric to make room for a voice that then does not fit
     // anyway.
-    let theme = Theme::default();
+    let theme = dim_backing();
     let alone = render(&lyric("LOVE", None), &font::block(), 80, 5, theme);
     let paired = render(
         &lyric(
@@ -682,7 +745,7 @@ fn the_main_line_keeps_its_solo_size_when_the_second_voice_is_dropped() {
 fn a_blank_main_line_still_draws_its_second_voice() {
     // A line that is nothing but a backing vocal is rare but real; returning an
     // empty screen for it would blank the display mid-song.
-    let theme = Theme::default();
+    let theme = dim_backing();
     let out = render(
         &lyric(
             "",

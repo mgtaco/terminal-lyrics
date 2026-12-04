@@ -494,14 +494,15 @@ fn close_words(words: &mut [Word], end: f64) {
     }
 }
 
-/// By the `[bg:]` start when given, else the last line already running. One
-/// with nowhere to go is dropped: on the wrong line it would be a visible bug.
+/// By the `[bg:]` start when given, else the last line already running, else
+/// the first. The timeline finds it by its own times; the line only places it.
 fn attach_backgrounds(lines: &mut [Line], backgrounds: Vec<Draft>) {
     for bg in backgrounds {
         let target = bg
             .parent
             .and_then(|p| lines.iter().position(|l| (l.start - p).abs() <= SAME_TIME))
-            .or_else(|| lines.iter().rposition(|l| l.start <= bg.start));
+            .or_else(|| lines.iter().rposition(|l| l.start <= bg.start))
+            .or_else(|| (!lines.is_empty()).then_some(0));
         let Some(target) = target else { continue };
         let end = bg.sung_end().unwrap_or(bg.start + MIN_SECONDARY_HOLD);
         let kept = unwrap_brackets(&bg.text);

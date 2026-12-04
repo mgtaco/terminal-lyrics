@@ -169,10 +169,11 @@ fn a_syllable_timed_word_builds_up_instead_of_being_replaced() {
 }
 
 #[test]
-fn a_syllable_timed_word_is_sung_whole_from_its_first_syllable() {
+fn a_syllable_timed_word_is_sung_a_syllable_at_a_time() {
     let t = tl(SYLLABLES);
-    assert_eq!(t.sung_chars(0, 10.0), 7, "all of \"believe\" on \"be\"");
-    assert_eq!(t.sung_chars(0, 10.65), 7);
+    assert_eq!(t.sung_chars(0, 10.0), 2, "\"be\"");
+    assert_eq!(t.sung_chars(0, 10.39), 2, "and nothing in between");
+    assert_eq!(t.sung_chars(0, 10.4), 7, "then \"lieve\"");
     assert_eq!(t.sung_chars(0, 11.2), 10);
 }
 
@@ -187,15 +188,13 @@ const WITH_SECOND_VOICE: &str = "\
 #[test]
 fn a_second_voice_is_offered_only_while_it_is_singing() {
     let t = tl(WITH_SECOND_VOICE);
-    let Position::Line { index } = t.locate(11.0) else {
-        panic!("the first line is up")
-    };
-    assert!(t.secondary(index, 11.0).is_none(), "it has not come in yet");
-    assert_eq!(
-        t.secondary(index, 13.0).map(|s| s.text.as_str()),
-        Some("ooh ooh")
+    assert!(
+        matches!(t.locate(11.0), Position::Line { .. }),
+        "the first line is up"
     );
-    assert!(t.secondary(index, 17.0).is_none(), "and it has stopped");
+    assert!(t.secondary(11.0).is_none(), "it has not come in yet");
+    assert_eq!(t.secondary(13.0).map(|s| s.text.as_str()), Some("ooh ooh"));
+    assert!(t.secondary(17.0).is_none(), "and it has stopped");
 }
 
 #[test]
@@ -205,19 +204,17 @@ fn a_background_vocal_running_into_the_next_line_is_not_cut_off() {
          [00:13.00]i said i'm 'bout to go to war\n\
          [00:15.00][bg:00:13.00][end:00:16.00]('bout to)\n\
          [00:20.00]next\n");
-    let Position::Line { index } = t.locate(13.5) else {
-        panic!("the second line is up")
-    };
+    assert!(
+        matches!(t.locate(13.5), Position::Line { .. }),
+        "the second line is up"
+    );
     assert_eq!(
-        t.secondary(index, 13.5).map(|s| s.text.as_str()),
+        t.secondary(13.5).map(|s| s.text.as_str()),
         Some("can you?"),
         "still being sung over the new line"
     );
-    assert!(t.secondary(index, 14.5).is_none(), "gone once it is sung");
-    assert_eq!(
-        t.secondary(index, 15.5).map(|s| s.text.as_str()),
-        Some("'bout to")
-    );
+    assert!(t.secondary(14.5).is_none(), "gone once it is sung");
+    assert_eq!(t.secondary(15.5).map(|s| s.text.as_str()), Some("'bout to"));
 }
 
 #[test]
@@ -227,26 +224,25 @@ fn a_very_short_background_phrase_is_held_long_enough_to_read() {
     let t = tl("[00:10.00][end:00:20.00]a line\n\
          [00:12.00][bg:00:10.00][end:00:12.20](ooh)\n\
          [00:20.00]the next line\n");
-    let Position::Line { index } = t.locate(12.5) else {
-        panic!("the line is up")
-    };
     assert!(
-        t.secondary(index, 12.5).is_some(),
-        "still up after its own end"
+        matches!(t.locate(12.5), Position::Line { .. }),
+        "the line is up"
     );
-    assert!(t.secondary(index, 13.5).is_none(), "but not indefinitely");
+    assert!(t.secondary(12.5).is_some(), "still up after its own end");
+    assert!(t.secondary(13.5).is_none(), "but not indefinitely");
 }
 
 #[test]
 fn a_background_vocal_without_word_timings_is_drawn_whole() {
     let t = tl(WITH_SECOND_VOICE);
-    let Position::Line { index } = t.locate(13.0) else {
-        panic!("the first line is up")
-    };
-    let s = t.secondary(index, 13.0).expect("the backing vocal is up");
+    assert!(
+        matches!(t.locate(13.0), Position::Line { .. }),
+        "the first line is up"
+    );
+    let s = t.secondary(13.0).expect("the backing vocal is up");
     assert!(s.words.is_empty());
-    assert_eq!(t.second_active_word(index, 13.0), None);
-    assert_eq!(t.second_sung_chars(index, 13.0), 0);
+    assert_eq!(t.second_active_word(13.0), None);
+    assert_eq!(t.second_sung_chars(13.0), 0);
 }
 
 /// A word-timed line with a word-timed backing vocal over it.
@@ -259,13 +255,14 @@ const WORD_TIMED_BACKGROUND: &str = "\
 #[test]
 fn a_background_vocal_goes_word_by_word() {
     let t = tl(WORD_TIMED_BACKGROUND);
-    let Position::Line { index } = t.locate(12.5) else {
-        panic!("the first line is up")
-    };
-    let s = t.secondary(index, 12.5).expect("the backing vocal is up");
+    assert!(
+        matches!(t.locate(12.5), Position::Line { .. }),
+        "the first line is up"
+    );
+    let s = t.secondary(12.5).expect("the backing vocal is up");
     assert_eq!(s.text, "ooh yeah", "the brackets are off");
-    assert_eq!(second_word(&t, index, 12.5).as_deref(), Some("ooh"));
-    assert_eq!(second_word(&t, index, 13.5).as_deref(), Some("yeah"));
+    assert_eq!(second_word(&t, 12.5).as_deref(), Some("ooh"));
+    assert_eq!(second_word(&t, 13.5).as_deref(), Some("yeah"));
 }
 
 /// Two word-timed voices singing over each other for two and a half seconds.
@@ -274,9 +271,9 @@ const WORD_TIMED_DUET: &str = "\
 [00:11.500]<00:11.500>second <00:13.000>voice<00:16.000>
 ";
 
-fn second_word(t: &Timeline, index: usize, pos: f64) -> Option<String> {
-    let s = t.secondary(index, pos)?;
-    let w = t.second_active_word(index, pos)?;
+fn second_word(t: &Timeline, pos: f64) -> Option<String> {
+    let s = t.secondary(pos)?;
+    let w = t.second_active_word(pos)?;
     Some(
         s.text
             .chars()
@@ -296,22 +293,134 @@ fn a_duet_partner_goes_word_by_word_alongside_the_line() {
 
     // Both voices are mid-phrase, each on its own word.
     assert_eq!(t.active_word(index, 12.0).map(|w| w.range), Some(0..6));
-    assert_eq!(second_word(&t, index, 12.0).as_deref(), Some("voice"));
-    assert_eq!(second_word(&t, index, 13.0).as_deref(), Some("here"));
+    assert_eq!(second_word(&t, 12.0).as_deref(), Some("voice"));
+    assert_eq!(second_word(&t, 13.0).as_deref(), Some("here"));
     assert_eq!(t.active_word(index, 13.0).map(|w| w.range), Some(7..12));
 }
 
 #[test]
 fn a_duet_partner_steps_to_its_own_word_timings() {
     let t = tl(WORD_TIMED_DUET);
-    let Position::Line { index } = t.locate(13.25) else {
-        panic!("the second voice has taken over")
-    };
+    assert!(
+        matches!(t.locate(13.25), Position::Line { .. }),
+        "the second voice has taken over"
+    );
     // Halfway through "here" (12.5 to 14.0), which is chars 12..16.
-    assert_eq!(t.second_sung_chars(index, 13.25), 16);
+    assert_eq!(t.second_sung_chars(13.25), 16);
     // Its last word runs to when that voice stops, not to when it was cut off.
-    let s = t.secondary(index, 13.25).unwrap();
+    let s = t.secondary(13.25).unwrap();
     assert!((s.words.last().unwrap().end - 14.0).abs() < 0.001);
+}
+
+#[test]
+fn a_finished_line_gives_way_to_a_backing_vocal_that_comes_in_after_it() {
+    let t = tl("[00:10.000]<00:10.000>first <00:12.000>line<00:14.000>
+[00:15.000][bg:00:10.000]<00:15.000>(ooh)<00:17.000>
+[00:25.000]next
+");
+    let Position::Line { index } = t.locate(15.5) else {
+        panic!("the first line is up")
+    };
+    assert!(!t.gave_way(index, 13.0), "still being sung");
+    assert!(!t.gave_way(index, 14.5), "nothing has come in yet");
+    assert!(t.secondary(15.5).is_some());
+    assert!(t.gave_way(index, 15.5), "only the backing vocal is singing");
+    assert!(
+        t.gave_way(index, 20.0),
+        "and the line does not come back after"
+    );
+}
+
+#[test]
+fn a_line_holds_while_a_backing_vocal_inside_it_sings() {
+    let t = tl(WORD_TIMED_BACKGROUND);
+    let Position::Line { index } = t.locate(13.0) else {
+        panic!("the first line is up")
+    };
+    assert!(!t.gave_way(index, 13.0));
+    // The vocal is over at 16, before the line's last word ends at 20.
+    assert!(!t.gave_way(index, 19.0));
+}
+
+#[test]
+fn a_line_without_word_timings_never_gives_way() {
+    let t = tl(WITH_SECOND_VOICE);
+    let Position::Line { index } = t.locate(13.0) else {
+        panic!("the first line is up")
+    };
+    assert!(!t.gave_way(index, 13.0));
+}
+
+#[test]
+fn a_backing_vocal_sung_before_its_line_is_found() {
+    let t = tl("[00:10.000]<00:10.000>first <00:11.000>line<00:12.000>
+[00:20.000]<00:20.000>second <00:21.000>line<00:22.000>
+[00:18.000][bg:00:20.000]<00:18.000>(ooh)<00:19.500>
+");
+    assert_eq!(t.wait(13.0), Some((12.0, 20.0)), "nothing is singing");
+    assert_eq!(t.secondary(18.5).map(|s| s.text.as_str()), Some("ooh"));
+    assert_eq!(t.wait(18.5), None, "the backing vocal is");
+    assert_eq!(
+        t.voice_line(18.5),
+        Some(1),
+        "written against the second line"
+    );
+    assert!(t.gave_way(0, 18.5), "the first line is not sung again");
+    assert_eq!(t.wait(19.6), Some((12.0, 20.0)), "and the wait carries on");
+}
+
+#[test]
+fn a_backing_vocal_in_the_intro_is_found() {
+    let t = tl("[00:10.000]first line
+[00:05.000][bg:00:10.000][end:00:07.000](ooh)
+");
+    assert_eq!(t.wait(3.0), Some((0.0, 10.0)));
+    assert_eq!(t.locate(6.0), Position::Intro { until: 10.0 });
+    assert_eq!(t.wait(6.0), None);
+    assert_eq!(t.secondary(6.0).map(|s| s.text.as_str()), Some("ooh"));
+    assert_eq!(t.voice_line(6.0), Some(0));
+}
+
+#[test]
+fn an_untagged_backing_vocal_before_the_first_line_is_kept() {
+    let t = tl("[00:10.000]first line
+[00:05.000][bg][end:00:07.000](ooh)
+");
+    assert_eq!(t.secondary(6.0).map(|s| s.text.as_str()), Some("ooh"));
+}
+
+#[test]
+fn a_voice_sung_before_its_line_is_placed_over_that_line() {
+    // Laid over the finished line before it instead, a backing vocal jumps when
+    // its own line comes in, since the two lines are not the same height.
+    let t = tl(
+        "[00:00.039]<00:00.039>la, la, la, la, la, la, la, la<00:05.896>
+[00:06.176][bg:00:07.148][end:00:07.185]<00:06.176>(oh-oh)<00:07.185>
+[00:07.148]<00:07.148>I had a dream<00:09.550>
+",
+    );
+    assert_eq!(
+        t.placed(5.0),
+        Some((0, true)),
+        "the first line is being sung"
+    );
+    assert_eq!(t.placed(6.0), Some((0, true)), "and held: the gap is short");
+    assert_eq!(
+        t.placed(6.5),
+        Some((1, false)),
+        "the vocal sits over its own"
+    );
+    assert_eq!(t.placed(7.16), Some((1, true)), "which comes in under it");
+}
+
+#[test]
+fn a_voice_singing_past_its_line_stays_over_it() {
+    let t = tl("[00:10.000]<00:10.000>first <00:12.000>line<00:14.000>
+[00:15.000][bg:00:10.000]<00:15.000>(ooh)<00:17.000>
+[00:25.000]next
+");
+    assert_eq!(t.placed(13.0), Some((0, true)));
+    assert_eq!(t.placed(15.5), Some((0, false)));
 }
 
 #[test]

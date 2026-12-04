@@ -38,6 +38,9 @@ pub struct Theme {
     /// A style rather than a colour: the default is the lyric colour drawn
     /// faint.
     pub dim: Style,
+    /// Background vocals in `dim`, and taking only the reveal style. Otherwise
+    /// they are drawn just like the line.
+    pub dim_backing: bool,
 }
 
 impl Default for Theme {
@@ -48,6 +51,7 @@ impl Default for Theme {
             sung: Color::Cyan,
             unsung: Color::White,
             dim: faint(Color::White),
+            dim_backing: false,
         }
     }
 }
@@ -79,6 +83,18 @@ impl Theme {
         }
     }
 
+    pub fn with_dim_backing(self, dim_backing: bool) -> Self {
+        Self {
+            dim_backing,
+            ..self
+        }
+    }
+
+    /// The lyric colour, undimmed.
+    pub fn lit(self) -> Style {
+        Style::default().fg(self.unsung)
+    }
+
     /// Draw the dimmed text in exactly `colour` instead, for a terminal whose
     /// faint attribute is too weak, too strong, or missing.
     pub fn with_dim(self, colour: Option<[u8; 3]>) -> Self {
@@ -106,8 +122,7 @@ pub struct SecondVoice<'a> {
     /// A background vocal: dimmed, and drawn a size smaller than the line it
     /// sits over. The other half of a duet is neither — it is a co-equal voice.
     pub background: bool,
-    /// As for [`Screen::Lyric`]. A background vocal takes only the reveal
-    /// style; it is never highlighted or brightened.
+    /// As for [`Screen::Lyric`]. See [`Theme::dim_backing`].
     pub sung: Option<usize>,
     pub reveal: usize,
 }
@@ -163,9 +178,8 @@ pub fn render(
             let (main, second) = fit_voices(text, *second, font, width, height);
             let mut rows: Vec<Line<'static>> = Vec::new();
             if let Some(s) = &second {
-                // A duet partner is drawn exactly as the line is, so the two
-                // read as equals.
-                let ink = Ink::new(*style, s.sung, s.reveal, s.background, theme);
+                let dim = s.background && theme.dim_backing;
+                let ink = Ink::new(*style, s.sung, s.reveal, dim, theme);
                 rows.extend(block_rows(&s.fitted.layout, &ink, width));
                 if !main.layout.is_empty() {
                     let gap = voice_gap(&s.fitted.layout, s.background, &main.layout);
@@ -311,16 +325,12 @@ struct Ink {
 }
 
 impl Ink {
-    fn new(
-        style: LineStyle,
-        sung: Option<usize>,
-        reveal: usize,
-        background: bool,
-        theme: Theme,
-    ) -> Ink {
-        let plain = match background {
+    /// A `dim` voice takes only the reveal style, since the other two would
+    /// draw over its dimming.
+    fn new(style: LineStyle, sung: Option<usize>, reveal: usize, dim: bool, theme: Theme) -> Ink {
+        let plain = match dim {
             true => theme.dim,
-            false => Style::default().fg(theme.unsung),
+            false => theme.lit(),
         };
         let ink = Ink {
             reveal,
@@ -336,7 +346,7 @@ impl Ink {
                 reveal: reveal.min(sung),
                 ..ink
             },
-            _ if background => ink,
+            _ if dim => ink,
             LineStyle::Highlight => Ink {
                 sung,
                 sung_style: Style::default().fg(theme.sung).add_modifier(Modifier::BOLD),

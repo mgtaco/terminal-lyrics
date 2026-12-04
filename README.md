@@ -130,7 +130,7 @@ Handy flags (`lyrics --help` lists them all):
 | `--no-network` | use only those files and the cache |
 | `--offset-ms -250` | starting point for every song you have not tuned by hand |
 | `--color-source pywal` | take one accent colour from a palette |
-| `--dim-color '#9a9cae'` | a fixed colour for background vocals, instead of faint |
+| `--dim-color '#9a9cae'` | a fixed colour for the dimmed parts, instead of faint |
 | `--visualizer` | start with cava's spectrum bars on |
 | `--hide-source` | leave the bottom-left corner empty instead of naming the source |
 | `--hide-title` | leave the bottom-right corner empty instead of naming the song |
@@ -188,9 +188,9 @@ lyrics --color-source 'fixed:#8a2be2'  # one literal colour
 lyrics --color-source file:PATH        # any palette in pywal's JSON shape
 ```
 
-That only repaints the lyrics (background vocals and status lines included); the highlight stays a palette colour. If the palette cannot be read it will fall back to the terminal, and `lyrics status` will say so.
+That only repaints the lyrics, the visualizer and the status bar; the highlight stays a palette colour. If the palette cannot be read it will fall back to the terminal, and `lyrics status` will say so.
 
-Background vocals use the terminal's faint attribute, which holds up on translucent and blurred backgrounds. If yours draws it too weak, too strong or not at all, set `dim_color = "#rrggbb"` (or `--dim-color`).
+The visualizer and the status bar are dimmed with the terminal's faint attribute, which holds up on translucent and blurred backgrounds. `dimmed` in the config picks what's dimmed, out of `visualizer`, `status_bar` and `background_vocals` (default `["visualizer", "status_bar"]`). If your terminal draws faint too weak, too strong or not at all, set `dim_color = "#rrggbb"` (or `--dim-color`).
 
 </td></tr></table>
 <br>
@@ -269,18 +269,18 @@ Lyrics with per-word timestamps are shown one word at a time, and line-level lyr
 
 ### Line styles
 
-With whole lines (`w`, or `--whole-lines`), word-timed lyrics show how far into the line you are, a whole word at a time. `h` or `--line-style` picks how:
+With whole lines (`w`, or `--whole-lines`), word-timed lyrics show how far into the line you are, one word at a time, or one syllable where the lyrics time syllables. `h` or `--line-style` picks how:
 
 * `highlight`, the default: sung words light up in the highlight colour
 * `reveal`: words pop in one at a time as they're sung
 * `brighten`: the line starts faint and each word lights up as it's sung
 * `plain`: nothing, just the line
 
-A word counts as sung from its first syllable. Line-level lyrics have nothing to step on, so they're always plain, and word-by-word mode doesn't need a style since the word on screen is the one being sung.
+It steps rather than sweeps, so nothing is guessed between timestamps. Line-level lyrics have nothing to step on, so they're always plain, and word-by-word mode doesn't need a style since the word on screen is the one being sung.
 
 ### Two voices
 
-When two people sing at once, both go on screen. A backing vocal (the `(ooh ooh)` behind the line) sits above it, faint and a size smaller, and steps through its own words, but of the line styles it only takes `reveal`. The other half of a duet is drawn full size: in word-by-word mode both voices show their own word side by side, and with whole lines it gets the same style as the line. If the partner has no word timings, both are shown as whole phrases.
+When two people sing at once, both go on screen. A backing vocal (the `(ooh ooh)` behind the line) sits above it a size smaller and is otherwise drawn just like the line, line style and all. Add `background_vocals` to `dimmed` to make it faint instead, and then of the line styles it only takes `reveal`. A backing vocal shows up whenever it's sung, even before its line comes in or after it's over, and it never brings a finished line back. The other half of a duet is drawn full size: in word-by-word mode both voices show their own word side by side, and with whole lines it gets the same style as the line. If the partner has no word timings, both are shown as whole phrases.
 
 Lines that just overlap a bit are not a duet. Across 39 files from the AMLL database the median overlap between one line and the next is a quarter of a second, which is just one phrase running into the next. So a duet has to overlap for a full second and for half of the shorter phrase. Backing vocals skip that test, since the source marks them.
 
