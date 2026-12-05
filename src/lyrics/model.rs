@@ -279,6 +279,12 @@ impl Request {
             return false;
         }
         let known = searchable(&format!("{} {}", self.artist, self.title));
+        // The bracket strip above hides the guest, and versions with different
+        // guests are often within a second of each other.
+        let (theirs, ours) = (featured(title), featured(&self.title));
+        if !theirs.is_empty() && !ours.is_empty() && !theirs.iter().any(|g| ours.contains(g)) {
+            return false;
+        }
         artists.iter().any(|artist| {
             let artist = searchable(artist);
             !artist.is_empty() && contains_words(&known, &artist)
@@ -361,6 +367,28 @@ pub(crate) fn searchable(text: &str) -> String {
         .join(" ")
 }
 
+/// The guests a bracketed `feat.` note credits.
+fn featured(title: &str) -> Vec<String> {
+    let lower = go_lower(title);
+    let mut guests = Vec::new();
+    for note in lower.split(['(', '[', ')', ']']).skip(1).step_by(2) {
+        let note = note.trim_start();
+        let Some(names) = ["featuring ", "feat.", "feat ", "ft.", "ft "]
+            .iter()
+            .find_map(|prefix| note.strip_prefix(prefix))
+        else {
+            continue;
+        };
+        guests.extend(
+            names
+                .split([',', '&'])
+                .map(searchable)
+                .filter(|g| !g.is_empty()),
+        );
+    }
+    guests
+}
+
 pub(crate) fn contains_words(text: &str, words: &str) -> bool {
     format!(" {text} ").contains(&format!(" {words} "))
 }
@@ -389,6 +417,26 @@ mod tests {
         assert!(req.matches_track("Get Lucky", &["Daft Punk", "Pharrell Williams"]));
         assert!(!req.matches_track("Lucky", &["Someone"]));
         assert!(!req.matches_track("Get Lucky Remix", &["Daft Punk"]));
+    }
+
+    #[test]
+    fn a_different_featured_artist_is_another_version() {
+        let req = Request {
+            title: "Rover (feat. Lil Tecca)".into(),
+            artist: "S1mba".into(),
+            ..Default::default()
+        };
+        assert!(!req.matches_track("Rover (feat. DTG)", &["S1mba", "DTG"]));
+        assert!(req.matches_track("Rover (feat. DTG & Lil Tecca)", &["S1mba"]));
+        assert!(req.matches_track("Rover [ft. Lil Tecca]", &["S1mba"]));
+        assert!(req.matches_track("Rover", &["S1mba"]));
+
+        let plain = Request {
+            title: "Rover".into(),
+            artist: "S1mba".into(),
+            ..Default::default()
+        };
+        assert!(plain.matches_track("Rover (feat. DTG)", &["S1mba"]));
     }
 
     #[test]
