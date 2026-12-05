@@ -317,7 +317,7 @@ The platform marks in `docs/icons/` are based on [Simple Icons](https://simpleic
 
 ## Contributing
 
-Bug reports and PRs are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports and PRs are welcome, see [CONTRIBUTING.md](https://github.com/mgtaco/terminal-lyrics?tab=contributing-ov-file).
 
 ## License
 
